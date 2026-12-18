@@ -18,7 +18,7 @@ bd_is_bd_lite: True
 reachable: True
 writable: True
 schema: 6
-version: 0.7.1
+version: 1.0.0
 repos: 3
 backup: ok 2026-12-17 at 2026-12-17T02:30:31Z
 ```

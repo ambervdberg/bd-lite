@@ -131,7 +131,7 @@ bd_is_bd_lite: True
 reachable: True
 writable: True
 schema: 6
-version: 0.7.1
+version: 1.0.0
 repos: 0
 backup: none yet
 ```
