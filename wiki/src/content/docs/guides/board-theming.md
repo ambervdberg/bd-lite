@@ -30,6 +30,61 @@ Good to know:
 - Set tokens only. Other selectors work today, but classes and ids can change in any release.
 - If the file cannot be read, for example because it is not UTF-8, the board loads without it. The server log gets one line that starts with `board-custom.css skipped`.
 
+## Examples
+
+Two complete `board-custom.css` files and what the board looks like with each. Copy one and change the values.
+
+### Teal and square
+
+This sets a teal accent, also for the human chip and the drop marker, and removes the rounded corners.
+
+```css
+:root {
+  --accent: light-dark(#24837B, #3AA99F);
+  --need: light-dark(#24837B, #3AA99F);
+  --drop: light-dark(#24837B, #3AA99F);
+  --radius-card: 0;
+  --radius: 0;
+}
+```
+
+<figure class="board-figure">
+<a href="../../images/theme-teal-square-board-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-teal-square-board-phone-light.png" /><img src="../../images/theme-teal-square-board-wide-light.png" alt="The board with the teal and square theme" loading="lazy" /></picture></a>
+<a href="../../images/theme-teal-square-board-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-teal-square-board-phone-dark.png" /><img src="../../images/theme-teal-square-board-wide-dark.png" alt="The board with the teal and square theme" loading="lazy" /></picture></a>
+<figcaption>The board with this file.</figcaption>
+</figure>
+
+<figure class="board-figure">
+<a href="../../images/theme-teal-square-item-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-teal-square-item-phone-light.png" /><img src="../../images/theme-teal-square-item-wide-light.png" alt="An open item with an image and a Markdown file attached, in the teal and square theme" loading="lazy" /></picture></a>
+<a href="../../images/theme-teal-square-item-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-teal-square-item-phone-dark.png" /><img src="../../images/theme-teal-square-item-wide-dark.png" alt="An open item with an image and a Markdown file attached, in the teal and square theme" loading="lazy" /></picture></a>
+<figcaption>An open item with attachments.</figcaption>
+</figure>
+
+### Serif paper
+
+This sets a serif font, a warm paper page with white cards in light and a warm dark page in dark, and softer card corners.
+
+```css
+:root {
+  --font: Georgia, "Times New Roman", serif;
+  --bg: light-dark(#FAF7EE, #14120F);
+  --card: light-dark(#FFFFFF, #1F1C18);
+  --radius-card: 10px;
+}
+```
+
+<figure class="board-figure">
+<a href="../../images/theme-serif-paper-board-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-serif-paper-board-phone-light.png" /><img src="../../images/theme-serif-paper-board-wide-light.png" alt="The board with the serif paper theme" loading="lazy" /></picture></a>
+<a href="../../images/theme-serif-paper-board-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-serif-paper-board-phone-dark.png" /><img src="../../images/theme-serif-paper-board-wide-dark.png" alt="The board with the serif paper theme" loading="lazy" /></picture></a>
+<figcaption>The board with this file.</figcaption>
+</figure>
+
+<figure class="board-figure">
+<a href="../../images/theme-serif-paper-item-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-serif-paper-item-phone-light.png" /><img src="../../images/theme-serif-paper-item-wide-light.png" alt="An open item with an image and a Markdown file attached, in the serif paper theme" loading="lazy" /></picture></a>
+<a href="../../images/theme-serif-paper-item-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/theme-serif-paper-item-phone-dark.png" /><img src="../../images/theme-serif-paper-item-wide-dark.png" alt="An open item with an image and a Markdown file attached, in the serif paper theme" loading="lazy" /></picture></a>
+<figcaption>An open item with attachments.</figcaption>
+</figure>
+
 ## How themes work
 
 All colours are CSS custom properties on `:root`. A colour token holds `light-dark(<light>, <dark>)`, so one value covers both themes. Use the same form in your own file, as `--accent` does above.
