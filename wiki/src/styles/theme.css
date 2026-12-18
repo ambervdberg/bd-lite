@@ -162,10 +162,13 @@ header.header button[data-open-modal] {
 .sl-markdown-content td code {
   overflow-wrap: normal;
 }
-/* Names and flags read as one string. The second column counts only where the first holds code, which leaves prose tables free to wrap. */
+/* Names and flags read as one string. The second column counts only where the first holds code, which leaves prose tables free to wrap. A code cell is as wide as its text up to 20rem. A short name or flag stays on one line and a long message or command wraps, so it cannot squeeze its neighbour. */
 .sl-markdown-content td:first-child code,
 .sl-markdown-content table:has(td:first-child code) td:nth-child(2) code {
-  white-space: nowrap;
+  display: inline-block;
+  width: max-content;
+  max-width: min(20rem, 60vw);
+  white-space: normal;
 }
 /* The Speed timing tables are the six column ones. Without this a phone splits "bd-lite" at its hyphen. */
 .sl-markdown-content table:has(td:nth-child(6)) td:first-child {
