@@ -3,7 +3,14 @@ title: Board
 description: Turn the board on and off, see what you can do on it, and use metadata, write rules and attachments on items.
 ---
 
-The board is a web page that the bd-lite server serves. It shows the same items `bd` works with, and you can edit them there. It is optional: `bd` does everything without it. [Home](../../) has a picture of it.
+The board is a web page that the bd-lite server serves. It shows the same items `bd` works with, and you can edit them there. It is optional: `bd` does everything without it.
+
+<figure class="board-figure">
+<a href="../../images/board-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/board-phone-light.png" /><img src="../../images/board-wide-light.png" alt="The bd-lite board with Open, Ready, In progress and Blocked columns of sample items" loading="lazy" /></picture></a>
+<a href="../../images/board-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/board-phone-dark.png" /><img src="../../images/board-wide-dark.png" alt="The bd-lite board with Open, Ready, In progress and Blocked columns of sample items" loading="lazy" /></picture></a>
+<figcaption>The board with sample items. Open the picture to see it full size.</figcaption>
+</figure>
+
 
 This page also covers what an item can hold next to its text: [metadata](#metadata), [write rules](#write-rules) and [attachments](#attachments). To change colours and fonts, see [Board theming](../../guides/board-theming/).
 
@@ -149,6 +156,12 @@ An item takes PNG, JPEG, GIF, WebP, PDF and UTF-8 Markdown (`.md`) files, up to 
 Error: unknown file type for "notes.txt": only PNG, JPEG, WebP, GIF, PDF and UTF-8 Markdown (.md) are allowed
 Error: attachment "notes.md" already exists on demo-shop-sza: rename the file before attaching it
 ```
+
+<figure class="board-figure">
+<a href="../../images/item-attachments-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/item-attachments-phone-light.png" /><img src="../../images/item-attachments-wide-light.png" alt="A board item with an image and a Markdown file attached" loading="lazy" /></picture></a>
+<a href="../../images/item-attachments-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/item-attachments-phone-dark.png" /><img src="../../images/item-attachments-wide-dark.png" alt="A board item with an image and a Markdown file attached" loading="lazy" /></picture></a>
+<figcaption>A sample item with an image and a Markdown file attached.</figcaption>
+</figure>
 
 The other attachment commands:
 
