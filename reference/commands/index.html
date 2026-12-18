@@ -1,0 +1,754 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Commands | bd-lite</title><link rel="canonical" href="https://ambervdberg.github.io/bd-lite/reference/commands/"/><link rel="sitemap" href="/bd-lite/sitemap-index.xml"/><script>// Inside a dashboard frame, an observer with no root measures against the outer window, so
+// Starlight's "On this page" band sits off by the outer header. The frame's own document is the right root.
+(() => {
+  const Native = window.IntersectionObserver;
+  if (window.parent === window || !Native) return;
+  window.IntersectionObserver = class extends Native {
+    constructor(callback, options = {}) {
+      super(callback, {...options, root: options.root ?? document});
+    }
+  };
+})();
+</script><link rel="shortcut icon" href="/bd-lite/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.14"/><meta name="generator" content="Starlight v0.43.2"/><meta property="og:title" content="Commands"/><meta property="og:type" content="article"/><meta property="og:url" content="https://ambervdberg.github.io/bd-lite/reference/commands/"/><meta property="og:locale" content="en"/><meta property="og:description" content="The bd commands and flags that bd-lite runs, how they compare with beads 1.3.1, and what each exit code means."/><meta property="og:site_name" content="bd-lite"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="The bd commands and flags that bd-lite runs, how they compare with beads 1.3.1, and what each exit code means."/><script>
+	(() => {
+		const framed = window.parent !== window;
+		if (framed) document.documentElement.dataset.framed = '';
+		const system = window.matchMedia('(prefers-color-scheme: light)');
+		const apply = () => {
+			let chosen;
+			try {
+				chosen = framed ? window.parent.document.documentElement.dataset.theme : localStorage.getItem('starlight-theme');
+			} catch {}
+			const theme = chosen === 'light' || chosen === 'dark' ? chosen : system.matches ? 'light' : 'dark';
+			document.documentElement.dataset.theme = theme;
+		};
+		apply();
+		system.addEventListener('change', apply);
+		// The framing page fires themechange on its own window after a theme switch.
+		try {
+			if (framed) window.parent.addEventListener('themechange', apply);
+		} catch {}
+	})();
+</script><link rel="stylesheet" href="/bd-lite/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/bd-lite/_astro/common.IXMNLokA.css"><script type="module" src="/bd-lite/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-by6fddyj><div class="title-wrapper sl-flex" data-astro-cid-by6fddyj><a href="/bd-lite/" class="site-title sl-flex" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>bd-lite</span></a></div><div class="sl-flex print:hidden" data-astro-cid-by6fddyj><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/bd-lite/_astro/Search.astro_astro_type_script_index_0_lang.C8CnNvlS.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-by6fddyj><div class="sl-flex social-icons" data-astro-cid-by6fddyj><a href="https://github.com/ambervdberg/bd-lite" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script></div><script>
+	if (window.parent !== window) document.currentScript.previousElementSibling.remove();
+</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="wiki-pages-button sl-flex md:sl-hidden print:hidden"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="M3.71 16.29a1 1 0 0 0-.33-.21 1 1 0 0 0-.76 0 1 1 0 0 0-.33.21 1 1 0 0 0-.21.33 1 1 0 0 0 .21 1.09c.097.088.209.16.33.21a.94.94 0 0 0 .76 0 1.15 1.15 0 0 0 .33-.21 1 1 0 0 0 .21-1.09 1 1 0 0 0-.21-.33ZM7 8h14a1 1 0 1 0 0-2H7a1 1 0 0 0 0 2Zm-3.29 3.29a1 1 0 0 0-1.09-.21 1.15 1.15 0 0 0-.33.21 1 1 0 0 0-.21.33.94.94 0 0 0 0 .76c.05.121.122.233.21.33.097.088.209.16.33.21a.94.94 0 0 0 .76 0 1.15 1.15 0 0 0 .33-.21 1.15 1.15 0 0 0 .21-.33.94.94 0 0 0 0-.76 1 1 0 0 0-.21-.33ZM21 11H7a1 1 0 0 0 0 2h14a1 1 0 0 0 0-2ZM3.71 6.29a1 1 0 0 0-.33-.21 1 1 0 0 0-1.09.21 1.15 1.15 0 0 0-.21.33.94.94 0 0 0 0 .76c.05.121.122.233.21.33.097.088.209.16.33.21a1 1 0 0 0 1.09-.21 1.15 1.15 0 0 0 .21-.33.94.94 0 0 0 0-.76 1.15 1.15 0 0 0-.21-.33ZM21 16H7a1 1 0 0 0 0 2h14a1 1 0 0 0 0-2Z"/></svg><span>Pages</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><p class="wiki-release">Latest release: 0.7.1</p><sl-sidebar-state-persist data-hash="03ys8f9" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/bd-lite/" class="large" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Get started</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/bd-lite/get-started/install/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/get-started/first-repo/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>First repo</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>How it works</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/bd-lite/how-it-works/board/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Board</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/how-it-works/agents/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Agents</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Guides</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/bd-lite/guides/switching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Switching from beads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/guides/backup/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Backup</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/guides/restore/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Restore</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/guides/several-machines/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Several machines</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/guides/board-theming/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Board theming</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/guides/operations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Operations</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/bd-lite/reference/commands/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/reference/http-api/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>HTTP API</span></a></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/reference/speed/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Speed</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><a href="/bd-lite/contribute/" class="large" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contribute</span></a></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/ambervdberg/bd-lite" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div><script>
+	if (window.parent !== window) document.currentScript.previousElementSibling.remove();
+</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#coming-from-beads" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Coming from beads</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#commands-that-work-the-same" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Commands that work the same</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#commands-that-work-differently" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Commands that work differently</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#flags-that-are-missing" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Flags that are missing</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#commands-that-are-missing" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Commands that are missing</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#find-the-calls-your-agents-make" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Find the calls your agents make</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#only-in-bd-lite" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Only in bd-lite</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#command-list" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Command list</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#create-file" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>create –file</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#global-flags" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Global flags</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#command-groups" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Command groups</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#commands-that-do-nothing" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Commands that do nothing</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#read-only-and-unknown-commands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Read-only and unknown commands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#board-commands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Board commands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#exit-codes" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Exit codes</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#errors-that-are-about-setup" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Errors that are about setup</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/bd-lite/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#coming-from-beads" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Coming from beads</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#commands-that-work-the-same" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Commands that work the same</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#commands-that-work-differently" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Commands that work differently</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#flags-that-are-missing" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Flags that are missing</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#commands-that-are-missing" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Commands that are missing</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#find-the-calls-your-agents-make" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Find the calls your agents make</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#only-in-bd-lite" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Only in bd-lite</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#command-list" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Command list</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#create-file" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>create –file</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#global-flags" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Global flags</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#command-groups" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Command groups</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#commands-that-do-nothing" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Commands that do nothing</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#read-only-and-unknown-commands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Read-only and unknown commands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#board-commands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Board commands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#exit-codes" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Exit codes</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#errors-that-are-about-setup" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Errors that are about setup</span></a></li></ul></nav></starlight-toc><script type="module" src="/bd-lite/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Commands</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><code dir="auto">bd</code> is the command your agents call. This page lists what it runs in bd-lite. If you use beads today, start at <a href="#coming-from-beads">Coming from beads</a>. The admin command <code dir="auto"><span class="nowrap">bd-lite</span></code> has its own list under <a href="../../guides/operations/#admin-commands">Admin commands</a>.</p>
+<p>The client prints the help for one command itself:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/bd-lite/_astro/ec.w36nc.css"><script type="module" src="/bd-lite/_astro/ec.0vx5m.js"></script><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash" class="wrap" style="--ecMaxLine:15ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">bd</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">close</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--help</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="bd close --help"><div></div></button></div></figure></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:77ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Close one or more issues.</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code">
+</div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Usage: bd close &lt;id&gt; [&lt;id&gt;...] [options]</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code">
+</div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Options:</span></div></div><div class="ec-line" style="--ecIndent:4ch"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">-r, --reason &lt;text&gt;  why it is closed</span></div></div><div class="ec-line" style="--ecIndent:4ch"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">--force              close it even when another person holds it as assignee</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code">
+</div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">bd help lists all commands and the options they share.</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Close one or more issues.Usage: bd close <id> [<id>...] [options]Options:  -r, --reason <text>  why it is closed  --force              close it even when another person holds it as assigneebd help lists all commands and the options they share."><div></div></button></div></figure></div>
+<p><code dir="auto">bd help close</code> prints the same text. <code dir="auto">bd dep <span class="nowrap">--help</span></code> lists the subcommands of a group.</p>
+<p>From 1.0.0 on, commands, flags, exit codes and <code dir="auto"><span class="nowrap">--json</span></code> fields change or go away only in a major version. New ones come in a minor version. Other printed text may change in any release. Releases below 1.0.0 make no such promise.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="coming-from-beads">Coming from beads</h2><a class="sl-anchor-link" href="#coming-from-beads"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Coming from beads”</span></a></div>
+<p>bd-lite follows beads 1.3.1. It runs the daily part of <code dir="auto">bd</code> and refuses the rest with a clear error. For the choice between the two tools, see <a href="../../guides/switching/">Switching from beads</a>. The beads side of this section comes from the beads 1.3.1 command reference.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="commands-that-work-the-same">Commands that work the same</h3><a class="sl-anchor-link" href="#commands-that-work-the-same"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Commands that work the same”</span></a></div>
+<p>bd-lite’s tests replay a script of <code dir="auto">bd</code> calls and compare the result with what bd 1.3.1 printed for the same calls. The check covers exit codes, error text and <code dir="auto"><span class="nowrap">--json</span></code> output. These commands are in that script:</p>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Commands</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Items</td>
+<td><code dir="auto">create</code>, <code dir="auto">update</code>, <code dir="auto">close</code>, <code dir="auto">reopen</code>, <code dir="auto">defer</code>, <code dir="auto">show</code>, <code dir="auto">list</code>, <code dir="auto">ready</code>, <code dir="auto">search</code>, <code dir="auto">children</code></td>
+</tr>
+<tr>
+<td>Comments</td>
+<td><code dir="auto">comment</code>, <code dir="auto">comments</code>, <code dir="auto">comments add</code></td>
+</tr>
+<tr>
+<td>Dependencies and labels</td>
+<td><code dir="auto">dep add</code>, <code dir="auto">dep remove</code>, <code dir="auto">dep list</code>, <code dir="auto">label add</code>, <code dir="auto">label remove</code></td>
+</tr>
+<tr>
+<td>Questions for a person</td>
+<td><code dir="auto">human list</code>, <code dir="auto">human respond</code></td>
+</tr>
+<tr>
+<td>Memories</td>
+<td><code dir="auto">remember</code>, <code dir="auto">memories</code>, <code dir="auto">forget</code></td>
+</tr>
+<tr>
+<td>Data</td>
+<td><code dir="auto">import</code>, <code dir="auto">export</code>, <code dir="auto">events export</code>, <code dir="auto">events tail</code>, <code dir="auto">stats</code></td>
+</tr>
+</tbody>
+</table>
+<p><code dir="auto">query</code>, <code dir="auto">stale</code>, <code dir="auto">history</code>, <code dir="auto">count</code>, <code dir="auto">undefer</code>, <code dir="auto">status</code>, <code dir="auto">label list</code> and <code dir="auto">label <span class="nowrap">list-all</span></code> exist in both tools. That script does not call them, so check their output before a script of yours depends on it.</p>
+<p>Claims work as in beads. <code dir="auto">bd update &lt;id&gt; <span class="nowrap">--claim</span></code> by a second actor exits 1:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:57ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Error updating dm-ica: issue already claimed by Claude</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Error: 1 of 1 issues failed to update</span></div></div><div class="ec-line" style="--ecIndent:4ch"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">dm-ica: updating issue: issue already claimed by Claude</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Error updating dm-ica: issue already claimed by ClaudeError: 1 of 1 issues failed to update  dm-ica: updating issue: issue already claimed by Claude"><div></div></button></div></figure></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="commands-that-work-differently">Commands that work differently</h3><a class="sl-anchor-link" href="#commands-that-work-differently"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Commands that work differently”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What bd-lite does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">init</code></td>
+<td>Registers the git repo with the server and adds a bd-lite section to <code dir="auto">AGENTS.md</code>. It takes <code dir="auto"><span class="nowrap">--prefix</span></code> and no other beads flag. A repo with a <code dir="auto">.beads</code> folder is refused with a pointer to <code dir="auto"><span class="nowrap">bd-lite</span> switch tracker</code>.</td>
+</tr>
+<tr>
+<td><code dir="auto">version</code></td>
+<td>Prints the bd-lite version.</td>
+</tr>
+<tr>
+<td><code dir="auto">prime</code></td>
+<td>Prints bd-lite’s own agent guide. It takes <code dir="auto"><span class="nowrap">--no-memories</span></code> and <code dir="auto"><span class="nowrap">--hook-json</span></code>. The beads flags <code dir="auto"><span class="nowrap">--full</span></code>, <code dir="auto"><span class="nowrap">--mcp</span></code>, <code dir="auto"><span class="nowrap">--memories-only</span></code>, <code dir="auto"><span class="nowrap">--export</span></code> and <code dir="auto"><span class="nowrap">--stealth</span></code> are refused.</td>
+</tr>
+<tr>
+<td><code dir="auto">dolt push</code>, <code dir="auto">dolt pull</code>, <code dir="auto">dolt remote</code></td>
+<td>Print <code dir="auto"><span class="nowrap">bd-lite:</span> no sync needed</code> and exit 0. A flag such as <code dir="auto"><span class="nowrap">--remote</span></code> or <code dir="auto"><span class="nowrap">--force</span></code> exits 1. Other <code dir="auto">dolt</code> subcommands exit 2.</td>
+</tr>
+<tr>
+<td><code dir="auto">hooks run</code></td>
+<td>Prints nothing and exits 0, so the beads git hooks keep passing. <code dir="auto">hooks install</code>, <code dir="auto">hooks list</code> and <code dir="auto">hooks uninstall</code> exit 2.</td>
+</tr>
+<tr>
+<td><code dir="auto">ready</code></td>
+<td>Shows 10 rows unless you pass <code dir="auto"><span class="nowrap">--limit</span></code>. The beads reference gives 100 as its default.</td>
+</tr>
+<tr>
+<td><code dir="auto">close</code></td>
+<td>Needs at least one ID. beads closes the last touched item when you give none. <code dir="auto"><span class="nowrap">--force</span></code> closes an item that another assignee holds. The short form <code dir="auto"><span class="nowrap">-f</span></code> is refused.</td>
+</tr>
+<tr>
+<td><code dir="auto">reopen</code></td>
+<td>Accepts <code dir="auto"><span class="nowrap">--reason</span></code> and drops it.</td>
+</tr>
+<tr>
+<td><code dir="auto">defer</code></td>
+<td><code dir="auto"><span class="nowrap">--until</span></code> takes a date such as <code dir="auto"><span class="nowrap">2027-01-31</span></code> or an ISO timestamp. <code dir="auto">tomorrow</code> or <code dir="auto">+1h</code> exits 1 with <code dir="auto">Error: invalid date: tomorrow</code>. <code dir="auto"><span class="nowrap">--reason</span></code> is saved as a comment that starts with <code dir="auto">Deferred:</code>. beads appends it to the notes.</td>
+</tr>
+<tr>
+<td><code dir="auto">human respond</code></td>
+<td>Takes the answer as an argument or from <code dir="auto"><span class="nowrap">--file</span></code>. <code dir="auto"><span class="nowrap">--response</span></code> is refused.</td>
+</tr>
+<tr>
+<td><code dir="auto">create</code>, <code dir="auto">update</code>, <code dir="auto">list</code> with metadata</td>
+<td>bd-lite uses <code dir="auto"><span class="nowrap">--meta</span> key=value</code>, <code dir="auto"><span class="nowrap">--meta-file</span></code> and <code dir="auto"><span class="nowrap">--unset-meta</span></code>. The beads flags <code dir="auto"><span class="nowrap">--metadata</span></code>, <code dir="auto"><span class="nowrap">--set-metadata</span></code>, <code dir="auto"><span class="nowrap">--unset-metadata</span></code> and <code dir="auto"><span class="nowrap">--metadata-field</span></code> are refused.</td>
+</tr>
+<tr>
+<td><code dir="auto">events export</code>, <code dir="auto">events tail</code></td>
+<td>Work without setup. bd 1.3.1 keeps its event journal only when <code dir="auto">.beads/<wbr>config.yaml</code> has <code dir="auto"><span class="nowrap">events-journal:</span> true</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Global flags differ too. <code dir="auto"><span class="nowrap">-C</span></code> works and its long form <code dir="auto"><span class="nowrap">--directory</span></code> is refused. <code dir="auto"><span class="nowrap">--quiet</span></code>, <code dir="auto"><span class="nowrap">--verbose</span></code>, <code dir="auto"><span class="nowrap">--sandbox</span></code> and <code dir="auto"><span class="nowrap">--no-daemon</span></code> are accepted and change nothing. <code dir="auto"><span class="nowrap">--db</span></code>, <code dir="auto"><span class="nowrap">--readonly</span></code>, <code dir="auto"><span class="nowrap">--global</span></code>, <code dir="auto"><span class="nowrap">--profile</span></code>, <code dir="auto"><span class="nowrap">--dolt-auto-commit</span></code> and <code dir="auto"><span class="nowrap">--ignore-schema-skew</span></code> are refused.</p>
+<p>The beads aliases <code dir="auto">done</code>, <code dir="auto">new</code> and <code dir="auto">view</code> are refused. Write <code dir="auto">close</code>, <code dir="auto">create</code> and <code dir="auto">show</code>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="flags-that-are-missing">Flags that are missing</h3><a class="sl-anchor-link" href="#flags-that-are-missing"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Flags that are missing”</span></a></div>
+<p>A flag bd-lite does not know exits 1 and names the flag:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:31ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Error: unknown flag: --priority</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Error: unknown flag: --priority"><div></div></button></div></figure></div>
+<p>These flags are in the beads 1.3.1 reference and are refused here. A command named in neither this table nor the one above takes the same flags in both tools.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Refused flags</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">ready</code></td>
+<td><code dir="auto"><span class="nowrap">--assignee</span></code>, <code dir="auto"><span class="nowrap">--unassigned</span></code>, <code dir="auto"><span class="nowrap">--priority</span></code>, <code dir="auto"><span class="nowrap">--type</span></code>, <code dir="auto"><span class="nowrap">--exclude-type</span></code>, <code dir="auto"><span class="nowrap">--parent</span></code>, <code dir="auto"><span class="nowrap">--label-any</span></code>, <code dir="auto"><span class="nowrap">--sort</span></code>, <code dir="auto"><span class="nowrap">--offset</span></code>, <code dir="auto"><span class="nowrap">--claim</span></code>, <code dir="auto"><span class="nowrap">--explain</span></code>, <code dir="auto"><span class="nowrap">--include-deferred</span></code>, <code dir="auto"><span class="nowrap">--include-ephemeral</span></code>, <code dir="auto"><span class="nowrap">--has-metadata-key</span></code>, <code dir="auto"><span class="nowrap">--metadata-field</span></code>, <code dir="auto"><span class="nowrap">--gated</span></code>, <code dir="auto"><span class="nowrap">--mol</span></code>, <code dir="auto"><span class="nowrap">--mol-type</span></code>, <code dir="auto"><span class="nowrap">--plain</span></code>, <code dir="auto"><span class="nowrap">--pretty</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">list</code></td>
+<td><code dir="auto"><span class="nowrap">--priority</span></code>, <code dir="auto"><span class="nowrap">--priority-min</span></code>, <code dir="auto"><span class="nowrap">--priority-max</span></code>, <code dir="auto"><span class="nowrap">--sort</span></code>, <code dir="auto"><span class="nowrap">--reverse</span></code>, <code dir="auto"><span class="nowrap">--offset</span></code>, <code dir="auto"><span class="nowrap">--id</span></code>, <code dir="auto"><span class="nowrap">--title</span></code>, <code dir="auto"><span class="nowrap">--desc-contains</span></code>, <code dir="auto"><span class="nowrap">--notes-contains</span></code>, <code dir="auto"><span class="nowrap">--empty-description</span></code>, <code dir="auto"><span class="nowrap">--no-assignee</span></code>, <code dir="auto"><span class="nowrap">--no-labels</span></code>, <code dir="auto"><span class="nowrap">--no-parent</span></code>, <code dir="auto"><span class="nowrap">--label-pattern</span></code>, <code dir="auto"><span class="nowrap">--label-regex</span></code>, <code dir="auto"><span class="nowrap">--exclude-type</span></code>, <code dir="auto"><span class="nowrap">--created-before</span></code>, <code dir="auto"><span class="nowrap">--closed-before</span></code>, <code dir="auto"><span class="nowrap">--updated-after</span></code>, <code dir="auto"><span class="nowrap">--updated-before</span></code>, <code dir="auto"><span class="nowrap">--defer-after</span></code>, <code dir="auto"><span class="nowrap">--defer-before</span></code>, <code dir="auto"><span class="nowrap">--due-after</span></code>, <code dir="auto"><span class="nowrap">--due-before</span></code>, <code dir="auto"><span class="nowrap">--overdue</span></code>, <code dir="auto"><span class="nowrap">--deferred</span></code>, <code dir="auto"><span class="nowrap">--ready</span></code>, <code dir="auto"><span class="nowrap">--pinned</span></code>, <code dir="auto"><span class="nowrap">--no-pinned</span></code>, <code dir="auto"><span class="nowrap">--has-metadata-key</span></code>, <code dir="auto"><span class="nowrap">--metadata-field</span></code>, <code dir="auto"><span class="nowrap">--spec</span></code>, <code dir="auto"><span class="nowrap">--mol-type</span></code>, <code dir="auto"><span class="nowrap">--wisp-type</span></code>, <code dir="auto"><span class="nowrap">--include-gates</span></code>, <code dir="auto"><span class="nowrap">--include-infra</span></code>, <code dir="auto"><span class="nowrap">--include-templates</span></code>, <code dir="auto"><span class="nowrap">--skip-labels</span></code>, <code dir="auto"><span class="nowrap">--format</span></code>, <code dir="auto"><span class="nowrap">--long</span></code>, <code dir="auto"><span class="nowrap">--flat</span></code>, <code dir="auto"><span class="nowrap">--tree</span></code>, <code dir="auto"><span class="nowrap">--pretty</span></code>, <code dir="auto"><span class="nowrap">--no-pager</span></code>, <code dir="auto"><span class="nowrap">--watch</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">show</code></td>
+<td><code dir="auto"><span class="nowrap">--children</span></code>, <code dir="auto"><span class="nowrap">--refs</span></code>, <code dir="auto"><span class="nowrap">--thread</span></code>, <code dir="auto"><span class="nowrap">--include-comments</span></code>, <code dir="auto"><span class="nowrap">--short</span></code>, <code dir="auto"><span class="nowrap">--long</span></code>, <code dir="auto"><span class="nowrap">--id</span></code>, <code dir="auto"><span class="nowrap">--as-of</span></code>, <code dir="auto"><span class="nowrap">--current</span></code>, <code dir="auto"><span class="nowrap">--local-time</span></code>, <code dir="auto"><span class="nowrap">--watch</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">search</code></td>
+<td><code dir="auto"><span class="nowrap">--query</span></code>, <code dir="auto"><span class="nowrap">--status</span></code>, <code dir="auto"><span class="nowrap">--type</span></code>, <code dir="auto"><span class="nowrap">--assignee</span></code>, <code dir="auto"><span class="nowrap">--no-assignee</span></code>, <code dir="auto"><span class="nowrap">--label</span></code>, <code dir="auto"><span class="nowrap">--label-any</span></code>, <code dir="auto"><span class="nowrap">--no-labels</span></code>, <code dir="auto"><span class="nowrap">--priority-min</span></code>, <code dir="auto"><span class="nowrap">--priority-max</span></code>, <code dir="auto"><span class="nowrap">--desc-contains</span></code>, <code dir="auto"><span class="nowrap">--notes-contains</span></code>, <code dir="auto"><span class="nowrap">--external-contains</span></code>, <code dir="auto"><span class="nowrap">--empty-description</span></code>, <code dir="auto"><span class="nowrap">--created-after</span></code>, <code dir="auto"><span class="nowrap">--created-before</span></code>, <code dir="auto"><span class="nowrap">--updated-after</span></code>, <code dir="auto"><span class="nowrap">--updated-before</span></code>, <code dir="auto"><span class="nowrap">--closed-after</span></code>, <code dir="auto"><span class="nowrap">--closed-before</span></code>, <code dir="auto"><span class="nowrap">--has-metadata-key</span></code>, <code dir="auto"><span class="nowrap">--metadata-field</span></code>, <code dir="auto"><span class="nowrap">--sort</span></code>, <code dir="auto"><span class="nowrap">--reverse</span></code>, <code dir="auto"><span class="nowrap">--long</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">query</code></td>
+<td><code dir="auto"><span class="nowrap">--sort</span></code>, <code dir="auto"><span class="nowrap">--reverse</span></code>, <code dir="auto"><span class="nowrap">--offset</span></code>, <code dir="auto"><span class="nowrap">--long</span></code>, <code dir="auto"><span class="nowrap">--parse-only</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">count</code></td>
+<td><code dir="auto"><span class="nowrap">--by-status</span></code>, <code dir="auto"><span class="nowrap">--by-priority</span></code>, <code dir="auto"><span class="nowrap">--by-type</span></code>, <code dir="auto"><span class="nowrap">--by-assignee</span></code>, <code dir="auto"><span class="nowrap">--by-label</span></code>, <code dir="auto"><span class="nowrap">--priority</span></code>, <code dir="auto"><span class="nowrap">--priority-min</span></code>, <code dir="auto"><span class="nowrap">--priority-max</span></code>, <code dir="auto"><span class="nowrap">--id</span></code>, <code dir="auto"><span class="nowrap">--title</span></code>, <code dir="auto"><span class="nowrap">--title-contains</span></code>, <code dir="auto"><span class="nowrap">--desc-contains</span></code>, <code dir="auto"><span class="nowrap">--notes-contains</span></code>, <code dir="auto"><span class="nowrap">--empty-description</span></code>, <code dir="auto"><span class="nowrap">--label-any</span></code>, <code dir="auto"><span class="nowrap">--no-assignee</span></code>, <code dir="auto"><span class="nowrap">--no-labels</span></code>, <code dir="auto"><span class="nowrap">--created-after</span></code>, <code dir="auto"><span class="nowrap">--created-before</span></code>, <code dir="auto"><span class="nowrap">--updated-after</span></code>, <code dir="auto"><span class="nowrap">--updated-before</span></code>, <code dir="auto"><span class="nowrap">--closed-after</span></code>, <code dir="auto"><span class="nowrap">--closed-before</span></code>, <code dir="auto"><span class="nowrap">--include-infra</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">create</code></td>
+<td><code dir="auto"><span class="nowrap">--id</span></code>, <code dir="auto"><span class="nowrap">--due</span></code>, <code dir="auto"><span class="nowrap">--defer</span></code>, <code dir="auto"><span class="nowrap">--estimate</span></code>, <code dir="auto"><span class="nowrap">--append-notes</span></code>, <code dir="auto"><span class="nowrap">--dry-run</span></code>, <code dir="auto"><span class="nowrap">--validate</span></code>, <code dir="auto"><span class="nowrap">--force</span></code>, <code dir="auto"><span class="nowrap">--graph</span></code>, <code dir="auto"><span class="nowrap">--repo</span></code>, <code dir="auto"><span class="nowrap">--context</span></code>, <code dir="auto"><span class="nowrap">--skills</span></code>, <code dir="auto"><span class="nowrap">--spec-id</span></code>, <code dir="auto"><span class="nowrap">--mol-type</span></code>, <code dir="auto"><span class="nowrap">--wisp-type</span></code>, <code dir="auto"><span class="nowrap">--waits-for</span></code>, <code dir="auto"><span class="nowrap">--waits-for-gate</span></code>, <code dir="auto"><span class="nowrap">--no-history</span></code>, <code dir="auto"><span class="nowrap">--no-inherit-labels</span></code>, <code dir="auto"><span class="nowrap">--event-actor</span></code>, <code dir="auto"><span class="nowrap">--event-category</span></code>, <code dir="auto"><span class="nowrap">--event-payload</span></code>, <code dir="auto"><span class="nowrap">--event-target</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">update</code></td>
+<td><code dir="auto"><span class="nowrap">--append-notes</span></code>, <code dir="auto"><span class="nowrap">--set-labels</span></code>, <code dir="auto"><span class="nowrap">--due</span></code>, <code dir="auto"><span class="nowrap">--defer</span></code>, <code dir="auto"><span class="nowrap">--estimate</span></code>, <code dir="auto"><span class="nowrap">--ephemeral</span></code>, <code dir="auto"><span class="nowrap">--persistent</span></code>, <code dir="auto">--allow-empty-description</code>, <code dir="auto"><span class="nowrap">--await-id</span></code>, <code dir="auto"><span class="nowrap">--spec-id</span></code>, <code dir="auto"><span class="nowrap">--session</span></code>, <code dir="auto"><span class="nowrap">--history</span></code>, <code dir="auto"><span class="nowrap">--no-history</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">close</code></td>
+<td><code dir="auto"><span class="nowrap">--reason-file</span></code>, <code dir="auto"><span class="nowrap">--suggest-next</span></code>, <code dir="auto"><span class="nowrap">--claim-next</span></code>, <code dir="auto"><span class="nowrap">--continue</span></code>, <code dir="auto"><span class="nowrap">--no-auto</span></code>, <code dir="auto"><span class="nowrap">--session</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">dep add</code></td>
+<td><code dir="auto"><span class="nowrap">--blocked-by</span></code>, <code dir="auto"><span class="nowrap">--depends-on</span></code>, <code dir="auto"><span class="nowrap">--file</span></code>, <code dir="auto"><span class="nowrap">--no-cycle-check</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">import</code></td>
+<td><code dir="auto"><span class="nowrap">--input</span></code>, <code dir="auto"><span class="nowrap">--dry-run</span></code>, <code dir="auto"><span class="nowrap">--dedup</span></code>, <code dir="auto"><span class="nowrap">--allow-stale</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">export</code></td>
+<td><code dir="auto"><span class="nowrap">--include-memories</span></code>, <code dir="auto"><span class="nowrap">--include-infra</span></code>, <code dir="auto"><span class="nowrap">--scrub</span></code>. Here <code dir="auto">export <span class="nowrap">--all</span></code> adds the memories.</td>
+</tr>
+<tr>
+<td><code dir="auto">history</code></td>
+<td><code dir="auto"><span class="nowrap">--limit</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">children</code></td>
+<td><code dir="auto"><span class="nowrap">--pretty</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">comments</code></td>
+<td><code dir="auto"><span class="nowrap">--local-time</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">comments add</code></td>
+<td><code dir="auto"><span class="nowrap">--author</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">human list</code></td>
+<td><code dir="auto"><span class="nowrap">--status</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">status</code></td>
+<td><code dir="auto"><span class="nowrap">--all</span></code>, <code dir="auto"><span class="nowrap">--assigned</span></code>, <code dir="auto"><span class="nowrap">--no-activity</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">help</code></td>
+<td><code dir="auto"><span class="nowrap">--all</span></code>, <code dir="auto"><span class="nowrap">--doc</span></code>, <code dir="auto"><span class="nowrap">--list</span></code>, <code dir="auto"><span class="nowrap">--docs-root</span></code>, <code dir="auto"><span class="nowrap">--docs-version</span></code></td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="commands-that-are-missing">Commands that are missing</h3><a class="sl-anchor-link" href="#commands-that-are-missing"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Commands that are missing”</span></a></div>
+<p>A command bd-lite does not run exits 2:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:34ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">blocked: not supported by bd-lite.</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="blocked: not supported by bd-lite."><div></div></button></div></figure></div>
+<p>When a beads <code dir="auto">bd</code> is set as <code dir="auto">real_bd</code> in the client config, the line ends with <code dir="auto">Flip to beads if you need it.</code></p>
+<p>Some of them have a direct replacement:</p>
+<table>
+<thead>
+<tr>
+<th>beads command</th>
+<th>Use this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">assign &lt;id&gt; &lt;name&gt;</code></td>
+<td><code dir="auto">update &lt;id&gt; <span class="nowrap">--assignee</span> &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code dir="auto">priority &lt;id&gt; &lt;n&gt;</code></td>
+<td><code dir="auto">update &lt;id&gt; <span class="nowrap">--priority</span> &lt;n&gt;</code></td>
+</tr>
+<tr>
+<td><code dir="auto">tag &lt;id&gt; &lt;label&gt;</code></td>
+<td><code dir="auto">label add &lt;id&gt; &lt;label&gt;</code></td>
+</tr>
+<tr>
+<td><code dir="auto">link &lt;id1&gt; &lt;id2&gt;</code></td>
+<td><code dir="auto">dep add &lt;id1&gt; &lt;id2&gt;</code></td>
+</tr>
+<tr>
+<td><code dir="auto">q "&lt;title&gt;"</code></td>
+<td><code dir="auto">create "&lt;title&gt;" <span class="nowrap">--silent</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto">worktree</code></td>
+<td><code dir="auto">git worktree add &lt;path&gt; <span class="nowrap">-b</span> &lt;branch&gt;</code></td>
+</tr>
+<tr>
+<td><code dir="auto">doctor</code></td>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> doctor</code></td>
+</tr>
+<tr>
+<td><code dir="auto">backup</code></td>
+<td>The nightly backup, see <a href="../../guides/backup/">Backup</a></td>
+</tr>
+</tbody>
+</table>
+<p>The rest have no replacement:</p>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Missing commands</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Items</td>
+<td><code dir="auto">delete</code>, <code dir="auto">edit</code>, <code dir="auto">note</code>, <code dir="auto"><span class="nowrap">create-form</span></code>, <code dir="auto">todo</code>, <code dir="auto">rename</code>, <code dir="auto">promote</code>, <code dir="auto">duplicate</code>, <code dir="auto">supersede</code>, <code dir="auto">state</code>, <code dir="auto"><span class="nowrap">set-state</span></code>, <code dir="auto">label propagate</code>, <code dir="auto">human dismiss</code>, <code dir="auto">human stats</code></td>
+</tr>
+<tr>
+<td>Views and reports</td>
+<td><code dir="auto">blocked</code>, <code dir="auto">epic</code>, <code dir="auto">graph</code>, <code dir="auto">dep tree</code>, <code dir="auto">dep cycles</code>, <code dir="auto">dep relate</code>, <code dir="auto">dep unrelate</code>, <code dir="auto">duplicates</code>, <code dir="auto"><span class="nowrap">find-duplicates</span></code>, <code dir="auto">orphans</code>, <code dir="auto">lint</code>, <code dir="auto">diff</code>, <code dir="auto">statuses</code>, <code dir="auto">types</code>, <code dir="auto">info</code>, <code dir="auto">where</code>, <code dir="auto">context</code>, <code dir="auto">audit</code>, <code dir="auto">metrics</code></td>
+</tr>
+<tr>
+<td>Workflows</td>
+<td><code dir="auto">mol</code>, <code dir="auto">formula</code>, <code dir="auto">cook</code>, <code dir="auto">gate</code>, <code dir="auto"><span class="nowrap">merge-slot</span></code>, <code dir="auto">swarm</code>, <code dir="auto">ship</code></td>
+</tr>
+<tr>
+<td>Dolt and stored data</td>
+<td><code dir="auto">dolt</code> apart from the three above, <code dir="auto">branch</code>, <code dir="auto">vc</code>, <code dir="auto">federation</code>, <code dir="auto">compact</code>, <code dir="auto">flatten</code>, <code dir="auto">gc</code>, <code dir="auto">prune</code>, <code dir="auto">purge</code>, <code dir="auto"><span class="nowrap">recompute-blocked</span></code>, <code dir="auto">restore</code>, <code dir="auto">migrate</code>, <code dir="auto"><span class="nowrap">rename-prefix</span></code>, <code dir="auto">sql</code>, <code dir="auto">batch</code></td>
+</tr>
+<tr>
+<td>Other trackers</td>
+<td><code dir="auto">github</code>, <code dir="auto">gitlab</code>, <code dir="auto">jira</code>, <code dir="auto">linear</code>, <code dir="auto">ado</code>, <code dir="auto">notion</code>, <code dir="auto">mail</code></td>
+</tr>
+<tr>
+<td>Setup and config</td>
+<td><code dir="auto">setup</code>, <code dir="auto">upgrade</code>, <code dir="auto">config</code>, <code dir="auto">kv</code>, <code dir="auto">recall</code>, <code dir="auto">rules</code>, <code dir="auto">repo</code>, <code dir="auto">admin</code>, <code dir="auto">bootstrap</code>, <code dir="auto">onboard</code>, <code dir="auto">quickstart</code>, <code dir="auto"><span class="nowrap">init-safety</span></code>, <code dir="auto">preflight</code>, <code dir="auto">ping</code>, <code dir="auto">completion</code></td>
+</tr>
+</tbody>
+</table>
+<p>There is no <code dir="auto">delete</code>. Close an item to get it out of the lists. <code dir="auto">bd update &lt;id&gt; <span class="nowrap">--notes</span></code> replaces the notes, where the beads <code dir="auto">note</code> command appends to them.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="find-the-calls-your-agents-make">Find the calls your agents make</h3><a class="sl-anchor-link" href="#find-the-calls-your-agents-make"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Find the calls your agents make”</span></a></div>
+<p>Before a switch, <code dir="auto"><span class="nowrap">bd-lite</span> switch tracker</code> prints each <code dir="auto">bd</code> call in your agent files and scripts that bd-lite cannot run, then asks whether to go on. <a href="../../guides/switching/#review-before-copying">Review before copying</a> lists the files it reads.</p>
+<p>After a switch, the client logs each refused command and flag name. Flag values are not logged. <code dir="auto"><span class="nowrap">bd-lite</span> status</code> shows the log:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:68ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">unsupported calls (log: /home/you/.bd-lite/unsupported-calls.jsonl):</span></div></div><div class="ec-line" style="--ecIndent:4ch"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">bd blocked: 1 calls, last 2026-12-17 21:57 UTC, in demo</span></div></div><div class="ec-line" style="--ecIndent:4ch"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">bd list --priority: 1 calls, last 2026-12-17 21:57 UTC, in demo</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="unsupported calls (log: /home/you/.bd-lite/unsupported-calls.jsonl):  bd blocked: 1 calls, last 2026-12-17 21:57 UTC, in demo  bd list --priority: 1 calls, last 2026-12-17 21:57 UTC, in demo"><div></div></button></div></figure></div>
+<p>If a repo needs a missing command, move that repo back with <code dir="auto"><span class="nowrap">bd-lite</span> switch beads <span class="nowrap">--repo</span> .</code> and leave the others in bd-lite. See <a href="../../guides/switching/#going-back-to-beads">Going back to beads</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="only-in-bd-lite">Only in bd-lite</h3><a class="sl-anchor-link" href="#only-in-bd-lite"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Only in bd-lite”</span></a></div>
+<p><code dir="auto">attach</code> and the <code dir="auto">attachment</code> commands put files on an item. beads has no such command. The board shows the files, see <a href="../../guides/switching/#files-on-an-item">Files on an item</a>.</p>
+<!-- generated:start -->
+<div class="sl-heading-wrapper level-h2"><h2 id="command-list">Command list</h2><a class="sl-anchor-link" href="#command-list"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Command list”</span></a></div>
+<p>Global flags work on each command and are listed once, under the table.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+<th>Flags</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">help</code></td>
+<td>List commands or show help for one command.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">init</code></td>
+<td>Register this git repo with bd-lite.</td>
+<td><code dir="auto"><span class="nowrap">--prefix</span>, <span class="nowrap">-p</span></code> (value) use this issue ID prefix<br><code dir="auto"><span class="nowrap">--non-interactive</span></code> (no value) accepted for compatibility, has no effect</td>
+</tr>
+<tr>
+<td><code dir="auto">version</code></td>
+<td>Print the client version.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">prime</code></td>
+<td>Print the agent guide and saved memories.</td>
+<td><code dir="auto"><span class="nowrap">--no-memories</span></code> (no value) omit saved memories from the guide<br><code dir="auto"><span class="nowrap">--hook-json</span></code> (optional value with =) wrap the guide in hook JSON, style is default, cursor or copilot</td>
+</tr>
+<tr>
+<td><code dir="auto">ready</code></td>
+<td>List open issues with no blocking dependencies.</td>
+<td><code dir="auto"><span class="nowrap">-n</span>, <span class="nowrap">--limit</span></code> (value) maximum rows, 0 for all<br><code dir="auto"><span class="nowrap">--label</span>, <span class="nowrap">--labels</span>, <span class="nowrap">-l</span></code> (value, repeats) require all of these labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--exclude-label</span></code> (value, repeats) exclude any of these labels, comma separated or repeated</td>
+</tr>
+<tr>
+<td><code dir="auto">list</code></td>
+<td>List issues that match the filters.</td>
+<td><code dir="auto"><span class="nowrap">-n</span>, <span class="nowrap">--limit</span></code> (value) maximum rows, 0 for all<br><code dir="auto"><span class="nowrap">--label</span>, <span class="nowrap">--labels</span>, <span class="nowrap">-l</span></code> (value, repeats) require all of these labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--status</span>, <span class="nowrap">-s</span></code> (value, repeats) match these statuses, comma separated or repeated<br><code dir="auto"><span class="nowrap">--exclude-label</span></code> (value, repeats) exclude any of these labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--type</span>, <span class="nowrap">-t</span></code> (value) match this issue type<br><code dir="auto"><span class="nowrap">--include-ephemeral</span></code> (no value) include ephemeral issues<br><code dir="auto"><span class="nowrap">--ephemeral</span></code> (no value) show only ephemeral issues<br><code dir="auto"><span class="nowrap">--all</span></code> (no value) include closed issues when no status filter is given<br><code dir="auto"><span class="nowrap">--created-after</span></code> (value) show issues created after this date or ISO timestamp<br><code dir="auto"><span class="nowrap">--closed-after</span></code> (value) show issues closed after this date or ISO timestamp, use –all to include closed issues<br><code dir="auto"><span class="nowrap">--title-contains</span></code> (value) match title text without case sensitivity<br><code dir="auto"><span class="nowrap">--assignee</span>, <span class="nowrap">-a</span></code> (value) match this assignee<br><code dir="auto"><span class="nowrap">--parent</span></code> (value) show children of this issue<br><code dir="auto"><span class="nowrap">--label-any</span></code> (value, repeats) require any of these labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--external-contains</span></code> (value) match text in the external reference, case sensitive<br><code dir="auto"><span class="nowrap">--brief</span></code> (no value) omit description, design, acceptance criteria and notes from JSON<br><code dir="auto"><span class="nowrap">--meta</span></code> (value, repeats) require a metadata value, may be repeated</td>
+</tr>
+<tr>
+<td><code dir="auto">show</code></td>
+<td>Show one or more issues.</td>
+<td><code dir="auto"><span class="nowrap">--include-dependents</span></code> (no value) include dependents in JSON, text always includes them<br><code dir="auto"><span class="nowrap">--brief-deps</span></code> (no value) accepted for compatibility, has no effect</td>
+</tr>
+<tr>
+<td><code dir="auto">attach</code></td>
+<td>Attach a file of up to 10 MB to an issue.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">attachment list</code></td>
+<td>List files attached to an issue.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">attachment get</code></td>
+<td>Save an attached file.</td>
+<td><code dir="auto"><span class="nowrap">--out</span></code> (value) save here instead of using the attachment name<br><code dir="auto"><span class="nowrap">--force</span></code> (no value) overwrite an existing file</td>
+</tr>
+<tr>
+<td><code dir="auto">attachment remove</code></td>
+<td>Remove an attached file.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">search</code></td>
+<td>Search issue titles and descriptions, including closed issues.</td>
+<td><code dir="auto"><span class="nowrap">-n</span>, <span class="nowrap">--limit</span></code> (value) maximum rows, 0 for all<br><code dir="auto"><span class="nowrap">--all</span>, <span class="nowrap">-a</span></code> (no value) accepted for compatibility, search already includes closed issues</td>
+</tr>
+<tr>
+<td><code dir="auto">query</code></td>
+<td>Find issues using a query expression.</td>
+<td><code dir="auto"><span class="nowrap">-n</span>, <span class="nowrap">--limit</span></code> (value) maximum rows, 0 for all<br><code dir="auto"><span class="nowrap">--all</span>, <span class="nowrap">-a</span></code> (no value) include closed issues</td>
+</tr>
+<tr>
+<td><code dir="auto">stale</code></td>
+<td>List issues with no recent updates.</td>
+<td><code dir="auto"><span class="nowrap">-n</span>, <span class="nowrap">--limit</span></code> (value) maximum rows, 0 for all<br><code dir="auto"><span class="nowrap">--days</span>, <span class="nowrap">-d</span></code> (value) minimum days since the last update, default 30<br><code dir="auto"><span class="nowrap">--status</span>, <span class="nowrap">-s</span></code> (value, repeats) match these statuses, comma separated or repeated</td>
+</tr>
+<tr>
+<td><code dir="auto">history</code></td>
+<td>Show an issue’s change history.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">children</code></td>
+<td>List an issue’s children.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">comments</code></td>
+<td>List an issue’s comments.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">comments add</code></td>
+<td>Add a comment to an issue.</td>
+<td><code dir="auto"><span class="nowrap">--file</span>, <span class="nowrap">-f</span></code> (value) read the text from a file, or - for stdin<br><code dir="auto"><span class="nowrap">--stdin</span></code> (no value) read the text from stdin and trim trailing whitespace<br><code dir="auto"><span class="nowrap">--body-file</span></code> (value) read the text from a file, with LF line endings</td>
+</tr>
+<tr>
+<td><code dir="auto">comment</code></td>
+<td>Add a comment to an issue.</td>
+<td><code dir="auto"><span class="nowrap">--file</span>, <span class="nowrap">-f</span></code> (value) read the text from a file, or - for stdin<br><code dir="auto"><span class="nowrap">--stdin</span></code> (no value) read the text from stdin and trim trailing whitespace<br><code dir="auto"><span class="nowrap">--body-file</span></code> (value) read the text from a file, with LF line endings</td>
+</tr>
+<tr>
+<td><code dir="auto">human list</code></td>
+<td>List open issues that need a human response.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">human respond</code></td>
+<td>Add a response and close the issue.</td>
+<td><code dir="auto"><span class="nowrap">--file</span>, <span class="nowrap">-f</span></code> (value) read the text from a file, or - for stdin</td>
+</tr>
+<tr>
+<td><code dir="auto">stats</code></td>
+<td>Show repo issue totals.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">status</code></td>
+<td>Show repo issue totals.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">count</code></td>
+<td>Count matching issues, including closed issues by default. A query expression takes precedence over filters.</td>
+<td><code dir="auto"><span class="nowrap">--label</span>, <span class="nowrap">--labels</span>, <span class="nowrap">-l</span></code> (value, repeats) require all of these labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--status</span>, <span class="nowrap">-s</span></code> (value, repeats) match these statuses, comma separated or repeated<br><code dir="auto"><span class="nowrap">--type</span>, <span class="nowrap">-t</span></code> (value) match this issue type<br><code dir="auto"><span class="nowrap">--assignee</span>, <span class="nowrap">-a</span></code> (value) match this assignee</td>
+</tr>
+<tr>
+<td><code dir="auto">memories</code></td>
+<td>List saved memories, optionally matching text.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">remember</code></td>
+<td>Save a repo memory.</td>
+<td><code dir="auto"><span class="nowrap">--key</span></code> (value) use this memory key instead of generating one</td>
+</tr>
+<tr>
+<td><code dir="auto">forget</code></td>
+<td>Remove a saved memory.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">create</code></td>
+<td>Create one or more issues.</td>
+<td><code dir="auto"><span class="nowrap">--file</span>, <span class="nowrap">-f</span></code> (value) create issues from a beads Markdown file, or - for stdin<br><code dir="auto"><span class="nowrap">--title</span></code> (value) set the title<br><code dir="auto"><span class="nowrap">--description</span>, <span class="nowrap">-d</span></code> (value) set the description<br><code dir="auto"><span class="nowrap">--acceptance</span></code> (value) set the acceptance criteria<br><code dir="auto"><span class="nowrap">--design</span></code> (value) set the design<br><code dir="auto"><span class="nowrap">--notes</span></code> (value) set the notes<br><code dir="auto"><span class="nowrap">--body-file</span></code> (value) read the description from a file, with LF line endings<br><code dir="auto"><span class="nowrap">--design-file</span></code> (value) read the design from a file, or - for stdin<br><code dir="auto"><span class="nowrap">--priority</span>, <span class="nowrap">-p</span></code> (value) set priority from 0 to 4<br><code dir="auto"><span class="nowrap">--type</span>, <span class="nowrap">-t</span></code> (value) set the issue type<br><code dir="auto"><span class="nowrap">--assignee</span>, <span class="nowrap">-a</span></code> (value) set the assignee<br><code dir="auto"><span class="nowrap">--external-ref</span></code> (value) set the external reference<br><code dir="auto"><span class="nowrap">--labels</span>, <span class="nowrap">-l</span></code> (value, repeats) add labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--parent</span></code> (value) create this issue under a parent<br><code dir="auto"><span class="nowrap">--silent</span></code> (no value) print only the created IDs<br><code dir="auto"><span class="nowrap">--deps</span></code> (value, repeats) add dependencies, comma separated or repeated, type defaults to blocks<br><code dir="auto"><span class="nowrap">--ephemeral</span></code> (no value) create an ephemeral issue<br><code dir="auto"><span class="nowrap">--stdin</span></code> (no value) read the description from stdin<br><code dir="auto"><span class="nowrap">--meta</span></code> (value, repeats) set a metadata value, may be repeated<br><code dir="auto"><span class="nowrap">--meta-file</span></code> (value) read metadata from a JSON object with text values, –meta takes precedence</td>
+</tr>
+<tr>
+<td><code dir="auto">update</code></td>
+<td>Update one or more issues.</td>
+<td><code dir="auto"><span class="nowrap">--title</span></code> (value) set the title<br><code dir="auto"><span class="nowrap">--description</span>, <span class="nowrap">-d</span></code> (value) set the description<br><code dir="auto"><span class="nowrap">--acceptance</span></code> (value) set the acceptance criteria<br><code dir="auto"><span class="nowrap">--design</span></code> (value) set the design<br><code dir="auto"><span class="nowrap">--notes</span></code> (value) set the notes<br><code dir="auto"><span class="nowrap">--body-file</span></code> (value) read the description from a file, with LF line endings<br><code dir="auto"><span class="nowrap">--design-file</span></code> (value) read the design from a file, or - for stdin<br><code dir="auto"><span class="nowrap">--priority</span>, <span class="nowrap">-p</span></code> (value) set priority from 0 to 4<br><code dir="auto"><span class="nowrap">--type</span>, <span class="nowrap">-t</span></code> (value) set the issue type<br><code dir="auto"><span class="nowrap">--assignee</span>, <span class="nowrap">-a</span></code> (value) set the assignee<br><code dir="auto"><span class="nowrap">--external-ref</span></code> (value) set the external reference<br><code dir="auto"><span class="nowrap">--claim</span></code> (no value) assign to the actor and set in_progress, refuse if claimed by someone else<br><code dir="auto"><span class="nowrap">--status</span>, <span class="nowrap">-s</span></code> (value) set the status<br><code dir="auto"><span class="nowrap">--if-assignee</span></code> (value) update only when the current assignee matches, empty matches unassigned<br><code dir="auto"><span class="nowrap">--if-status</span></code> (value) update only when the current status matches<br><code dir="auto"><span class="nowrap">--parent</span></code> (value) set the parent, empty removes it<br><code dir="auto"><span class="nowrap">--add-label</span></code> (value, repeats) add labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--remove-label</span></code> (value, repeats) remove labels, comma separated or repeated<br><code dir="auto"><span class="nowrap">--stdin</span></code> (no value) read the description from stdin<br><code dir="auto"><span class="nowrap">--meta</span></code> (value, repeats) set a metadata value, may be repeated<br><code dir="auto"><span class="nowrap">--unset-meta</span></code> (value, repeats) remove a metadata key, may be repeated</td>
+</tr>
+<tr>
+<td><code dir="auto">close</code></td>
+<td>Close one or more issues.</td>
+<td><code dir="auto"><span class="nowrap">--reason</span>, <span class="nowrap">-r</span></code> (value) why it is closed<br><code dir="auto"><span class="nowrap">--force</span></code> (no value) close it even when another person holds it as assignee</td>
+</tr>
+<tr>
+<td><code dir="auto">reopen</code></td>
+<td>Reopen one or more issues.</td>
+<td><code dir="auto"><span class="nowrap">--reason</span>, <span class="nowrap">-r</span></code> (value) accepted for compatibility, has no effect</td>
+</tr>
+<tr>
+<td><code dir="auto">defer</code></td>
+<td>Defer one or more issues.</td>
+<td><code dir="auto"><span class="nowrap">--until</span></code> (value) wake at this date or ISO timestamp, omit to defer indefinitely<br><code dir="auto"><span class="nowrap">--reason</span>, <span class="nowrap">-r</span></code> (value) add the reason as a comment prefixed with Deferred:</td>
+</tr>
+<tr>
+<td><code dir="auto">undefer</code></td>
+<td>Remove deferral from one or more issues.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">dep add</code></td>
+<td>Add a dependency between issues.</td>
+<td><code dir="auto"><span class="nowrap">--type</span>, <span class="nowrap">-t</span></code> (value) dependency type, default blocks</td>
+</tr>
+<tr>
+<td><code dir="auto">dep remove</code></td>
+<td>Remove a dependency between issues.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">dep list</code></td>
+<td>List issue dependencies.</td>
+<td><code dir="auto"><span class="nowrap">--direction</span></code> (value) down for dependencies, up for dependents, default down<br><code dir="auto"><span class="nowrap">--type</span>, <span class="nowrap">-t</span></code> (value) show only this dependency type</td>
+</tr>
+<tr>
+<td><code dir="auto">label list</code></td>
+<td>List an issue’s labels.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">label <span class="nowrap">list-all</span></code></td>
+<td>Count each label across all repo issues.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">label add</code></td>
+<td>Add a label to one or more issues.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">label remove</code></td>
+<td>Remove a label from one or more issues.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">events export</code></td>
+<td>Print all repo events as JSON lines.</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code dir="auto">events tail</code></td>
+<td>Print repo events after a sequence number as JSON lines.</td>
+<td><code dir="auto"><span class="nowrap">--since</span></code> (value) show events after this event sequence number, default 0 for all events</td>
+</tr>
+<tr>
+<td><code dir="auto">export</code></td>
+<td>Export repo issues as beads JSON lines.</td>
+<td><code dir="auto"><span class="nowrap">--all</span></code> (no value) include ephemeral issues and memories<br><code dir="auto"><span class="nowrap">--output</span>, <span class="nowrap">-o</span></code> (value) write to this file instead of stdout</td>
+</tr>
+<tr>
+<td><code dir="auto">import</code></td>
+<td>Import beads JSON lines from a file or stdin.</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="create-file">create –file</h3><a class="sl-anchor-link" href="#create-file"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “create –file”</span></a></div>
+<p><code dir="auto">bd create <span class="nowrap">--file</span> &lt;file&gt;</code> reads a beads Markdown file. Each <code dir="auto">## Title</code> line starts an issue. A <code dir="auto">### Priority</code>, <code dir="auto">### Type</code>, <code dir="auto">### Description</code>, <code dir="auto">### Acceptance</code>, <code dir="auto">### Design</code>, <code dir="auto">### Notes</code>, <code dir="auto">### Labels</code>, <code dir="auto">### Assignee</code> or <code dir="auto">### Deps</code> section sets that field. Text right under the title and any other section go into the description. Example, one line each: <code dir="auto">## Fix the login bug</code>, <code dir="auto">### Priority</code>, <code dir="auto">1</code>, <code dir="auto">### Labels</code>, <code dir="auto">bug, web</code>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="global-flags">Global flags</h2><a class="sl-anchor-link" href="#global-flags"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Global flags”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Flags</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto"><span class="nowrap">--json</span></code> (no value)</td>
+<td>Print JSON output.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--actor</span></code> (value)</td>
+<td>Use this name as the actor for writes.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">-C</span></code> (value)</td>
+<td>Run from this folder.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--quiet</span>, <span class="nowrap">-q</span></code> (no value)</td>
+<td>Accepted, no effect.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--verbose</span>, <span class="nowrap">-v</span></code> (no value)</td>
+<td>Accepted, no effect.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--sandbox</span></code> (no value)</td>
+<td>Accepted, no effect.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--no-daemon</span></code> (no value)</td>
+<td>Accepted, no effect.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--help</span>, <span class="nowrap">-h</span></code> (no value)</td>
+<td>Show help for the command.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">--version</span></code> (no value)</td>
+<td>Show the version when no command is given.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="command-groups">Command groups</h2><a class="sl-anchor-link" href="#command-groups"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Command groups”</span></a></div>
+<ul>
+<li><code dir="auto">attachment</code> runs only its subcommands: <code dir="auto">attachment list</code>, <code dir="auto">attachment get</code>, <code dir="auto">attachment remove</code>.</li>
+<li><code dir="auto">comments</code> also runs as a command: <code dir="auto">comments add</code>.</li>
+<li><code dir="auto">human</code> runs only its subcommands: <code dir="auto">human list</code>, <code dir="auto">human respond</code>.</li>
+<li><code dir="auto">dep</code> runs only its subcommands: <code dir="auto">dep add</code>, <code dir="auto">dep remove</code>, <code dir="auto">dep list</code>.</li>
+<li><code dir="auto">label</code> runs only its subcommands: <code dir="auto">label add</code>, <code dir="auto">label remove</code>, <code dir="auto">label list</code>, <code dir="auto">label <span class="nowrap">list-all</span></code>.</li>
+<li><code dir="auto">events</code> runs only its subcommands: <code dir="auto">events export</code>, <code dir="auto">events tail</code>.</li>
+<li><code dir="auto">dolt</code> runs only its subcommands: <code dir="auto">dolt push</code>, <code dir="auto">dolt pull</code>, <code dir="auto">dolt remote</code>.</li>
+<li><code dir="auto">hooks</code> runs only its subcommands: <code dir="auto">hooks run</code>.</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="commands-that-do-nothing">Commands that do nothing</h2><a class="sl-anchor-link" href="#commands-that-do-nothing"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Commands that do nothing”</span></a></div>
+<p>If you come from beads: <code dir="auto">bd dolt push</code>, <code dir="auto">bd dolt pull</code>, <code dir="auto">bd dolt remote</code> and <code dir="auto">bd hooks run</code> do nothing, so old scripts and git hooks keep working. The dolt commands print <code dir="auto"><span class="nowrap">bd-lite:</span> no sync needed</code> and exit 0. The hooks command prints nothing and exits 0. An unknown flag on these commands exits 1. Global flags are accepted, as are <code dir="auto">dolt push <span class="nowrap">--force</span></code> and <code dir="auto">dolt pull <span class="nowrap">--remote</span> &lt;name&gt;</code>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="read-only-and-unknown-commands">Read-only and unknown commands</h2><a class="sl-anchor-link" href="#read-only-and-unknown-commands"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Read-only and unknown commands”</span></a></div>
+<p>See <a href="../../guides/switching/#move-all-repos">Move all repos</a> for how switching changes the native beads read-only setting.</p>
+<p>An unknown command exits 2. An unknown flag exits 1.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="board-commands">Board commands</h2><a class="sl-anchor-link" href="#board-commands"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Board commands”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> board</code></td>
+<td>Show board state, startup setting and address when on.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> board start</code></td>
+<td>Serve the board and print its address. Flags: <code dir="auto"><span class="nowrap">--repo</span> &lt;value&gt;</code>, <code dir="auto"><span class="nowrap">--all</span></code>, <code dir="auto"><span class="nowrap">--base</span> &lt;value&gt;</code>, <code dir="auto"><span class="nowrap">--open</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> board start <span class="nowrap">--open</span></code></td>
+<td>Serve the board, print its address and open it in a browser when a desktop is available. Flags: <code dir="auto"><span class="nowrap">--repo</span> &lt;value&gt;</code>, <code dir="auto"><span class="nowrap">--all</span></code>, <code dir="auto"><span class="nowrap">--base</span> &lt;value&gt;</code>, <code dir="auto"><span class="nowrap">--open</span></code></td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> board stop</code></td>
+<td>Turn the board off.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> board startup on</code></td>
+<td>Serve the board when your computer starts. Leave the current board state as it is.</td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> board startup off</code></td>
+<td>Keep the board off when your computer starts. Leave the current board state as it is.</td>
+</tr>
+</tbody>
+</table>
+<!-- generated:end -->
+<p>Regenerate this reference with <code dir="auto">uv run <span class="nowrap">--locked</span> python scripts/<wbr>gen_support.py</code>. <a href="../../contribute/">Contribute</a> says when.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="exit-codes">Exit codes</h2><a class="sl-anchor-link" href="#exit-codes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Exit codes”</span></a></div>
+<ul>
+<li><code dir="auto">0</code>: The call worked. An empty result also exits 0.</li>
+<li><code dir="auto">1</code>: The call failed. Read stderr for the cause, such as an unknown flag, a missing item, a claim held by another actor, or a server that is down.</li>
+<li><code dir="auto">2</code>: bd-lite does not run this command or subcommand, or two inputs clash, such as text as an argument together with <code dir="auto"><span class="nowrap">--body-file</span></code>. Change the call. A retry gives the same answer.</li>
+<li><code dir="auto">13</code>: An <code dir="auto"><span class="nowrap">--if-assignee</span></code> or <code dir="auto"><span class="nowrap">--if-status</span></code> guard did not match, and that item was not written. Read the item again before you decide what to do.</li>
+<li><code dir="auto">130</code>: A call handed to the beads <code dir="auto">bd</code> was interrupted with Ctrl+C. Check what was saved before you run it again.</li>
+</ul>
+<p>An update of several items can save some and refuse others. The exit code is then 1 or 13. Stdout lists the items that were saved and stderr the ones that were not. This is the stderr of <code dir="auto">bd update <span class="nowrap">dm-7dd</span> <span class="nowrap">dm-zzz</span> <span class="nowrap">--priority</span> 3</code>, where only the first item exists:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:59ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Error resolving dm-zzz: no issue found matching "dm-zzz"</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Error: 1 of 2 issues failed to update</span></div></div><div class="ec-line" style="--ecIndent:4ch"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">dm-zzz: resolving issue: no issue found matching "dm-zzz"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Error resolving dm-zzz: no issue found matching &quot;dm-zzz&quot;Error: 1 of 2 issues failed to update  dm-zzz: resolving issue: no issue found matching &quot;dm-zzz&quot;"><div></div></button></div></figure></div>
+<p>A repo in beads mode hands the whole call to the beads <code dir="auto">bd</code> and returns its exit code, which can be a code not listed here.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="errors-that-are-about-setup">Errors that are about setup</h2><a class="sl-anchor-link" href="#errors-that-are-about-setup"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Errors that are about setup”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>stderr</th>
+<th>Exit</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> server not reachable at &lt;url&gt;</code></td>
+<td>1</td>
+<td>Start the server with <code dir="auto"><span class="nowrap">bd-lite</span> start</code>. See <a href="../../guides/operations/#start-stop-and-logs">Start, stop and logs</a>.</td>
+</tr>
+<tr>
+<td><code dir="auto">not in a git repo: <span class="nowrap">bd-lite</span> reads the repo name from the git root</code></td>
+<td>1</td>
+<td>Run <code dir="auto">bd</code> inside a git repo. The folder name of the git root is the repo name.</td>
+</tr>
+<tr>
+<td><code dir="auto">not in a <span class="nowrap">bd-lite</span> repo, run bd init</code></td>
+<td>1</td>
+<td>Run <code dir="auto">bd init</code> once in that repo. See <a href="../../get-started/first-repo/">First repo</a>.</td>
+</tr>
+<tr>
+<td><code dir="auto">Error: tracker is <span class="nowrap">read-only</span> (a switch is running or writes are off), retry later. With no switch running, run: <span class="nowrap">bd-lite</span> writable on</code></td>
+<td>1</td>
+<td>A switch is running or writes are off. Wait for the switch, or run <code dir="auto"><span class="nowrap">bd-lite</span> writable on</code>.</td>
+</tr>
+</tbody>
+</table>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/bd-lite/guides/operations/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Operations</span></span></a><a href="/bd-lite/reference/http-api/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>HTTP API</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
