@@ -2,6 +2,14 @@
 
 All notable changes to this project are recorded here, following Keep a Changelog.
 
+## [1.0.0] - 2026-12-18
+
+### Fixed
+
+- The board header gives the repo select its own row at phone width, so a long repo name shows in full.
+- New bead stays on the first header row at tablet widths when the version pill shows.
+- The wiki build uses css-what 8.1.0, which clears the open security alerts.
+
 ## [0.7.1] - 2026-12-18
 
 ### Changed

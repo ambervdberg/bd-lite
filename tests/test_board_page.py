@@ -2270,19 +2270,25 @@ class BoardRailTest(PageScriptCase):
         self.assertEqual([post["url"] for post in posts["posts"]], ["/api/r/demo/defer"])
 
     def test_tablet_header_keeps_filters_on_a_full_width_second_row(self):
-        tablet = page().split("@media(721px<=width<=1200px){", 1)[1].split("@media", 1)[0]
+        tablet = page().split("@media(721px<=width<=1420px){", 1)[1].split("@media", 1)[0]
         self.assertRegex(tablet, r"#filters\{[^}]*order:1")
         self.assertRegex(tablet, r"#filters\{[^}]*flex-basis:100%")
         self.assertRegex(tablet, r"#f-text\{[^}]*flex:1")
 
-    def test_phone_header_filters_wrap_without_sideways_scrolling(self):
+    def test_phone_header_gives_the_repo_select_its_own_row(self):
         phone = page().split("@media(max-width:720px){", 1)[1].split("@media", 1)[0]
-        filters = phone.split("#filters{", 1)[1].split("}", 1)[0]
-        self.assertIn("flex-wrap:wrap", filters)
-        self.assertNotIn("flex-wrap:nowrap", filters)
-        self.assertNotIn("overflow-x:auto", filters)
-        # The label field fills the first row beside both selects, so the filters take two rows at 390px.
-        self.assertIn("#filters #f-label{flex:1 1 0;", phone)
+        # Rows: title and New bead, repo, search with Needs you, label with type and priority. No sideways scrolling.
+        for rule in ("#repo{grid-area:2/1/3/-1;", "#filters{display:contents}", "#f-text{grid-area:3/1/4/4;",
+                     "#needs-you{grid-area:3/4}", "#filters #f-label{grid-area:4/1/5/3;", "#f-type{grid-area:4/3}",
+                     "#f-priority{grid-area:4/4}", "#new{grid-area:1/4;"):
+            self.assertIn(rule, phone)
+        self.assertNotIn("overflow-x:auto", phone.split("#colnav", 1)[0])
+
+    def test_tablet_header_lets_the_repo_select_shrink_so_new_bead_stays_on_row_one(self):
+        tablet = page().split("@media(721px<=width<=1420px){", 1)[1].split("\n}", 1)[0]
+        # A flex line wraps by each item's basis, so the select needs a small basis, not only min-width:0.
+        self.assertIn("#repo{flex:0 1 12rem;min-width:0}", tablet)
+        self.assertIn("#f-text{flex:1 1 0;min-width:6rem}", tablet)
 
     def test_tablet_scrolls_lanes_and_phone_ignores_folds(self):
         css = page()

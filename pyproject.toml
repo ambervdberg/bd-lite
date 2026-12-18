@@ -1,6 +1,6 @@
 [project]
 name = "bd-lite"
-version = "0.7.1"
+version = "1.0.0"
 description = "A fast bd-compatible tracker on one SQLite DB"
 readme = "README.md"
 authors = [{ name = "bd-lite contributors" }]
