@@ -1,0 +1,16 @@
+[
+  {
+    "id": "b48eab52-3c0e-5298-816c-bb10cc27acab",
+    "issue_id": "gx-92i",
+    "author": "Claude",
+    "text": "short comment",
+    "created_at": "2026-10-15T06:50:48Z"
+  },
+  {
+    "id": "27d18538-ea3d-5e01-aaab-1f1b2daf8153",
+    "issue_id": "gx-92i",
+    "author": "Claude",
+    "text": "Comment from file\nsecond line\n",
+    "created_at": "2026-10-15T06:50:49Z"
+  }
+]

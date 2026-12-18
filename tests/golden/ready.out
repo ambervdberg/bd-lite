@@ -1,0 +1,20 @@
+[
+  {
+    "id": "gx-4hw",
+    "title": "Human question",
+    "description": "Plain body\n\n## Options\n1. Yes\n2. No\n",
+    "status": "open",
+    "priority": 1,
+    "issue_type": "task",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T06:50:42Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T06:50:42Z",
+    "labels": [
+      "human"
+    ],
+    "dependency_count": 0,
+    "dependent_count": 0,
+    "comment_count": 0
+  }
+]

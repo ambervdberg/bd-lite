@@ -1,0 +1,3 @@
+Error updating gx-7yx: assignee mismatch: gx-7yx is held by "Lock", expected ""
+Error: 1 of 1 issues failed to update
+  gx-7yx: updating issue: assignee mismatch: gx-7yx is held by "Lock", expected ""

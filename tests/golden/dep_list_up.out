@@ -1,0 +1,19 @@
+[
+  {
+    "id": "gx-7yx",
+    "title": "Second task",
+    "description": "desc two",
+    "status": "open",
+    "priority": 2,
+    "issue_type": "bug",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T06:50:41Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T06:50:41Z",
+    "labels": [
+      "area:ui",
+      "team"
+    ],
+    "dependency_type": "blocks"
+  }
+]

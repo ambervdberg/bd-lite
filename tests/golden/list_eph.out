@@ -1,0 +1,32 @@
+[
+  {
+    "id": "gx-wisp-vnt",
+    "title": "A signal",
+    "description": "Signal body\n",
+    "status": "open",
+    "priority": 2,
+    "issue_type": "signal",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T06:50:44Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T06:50:44Z",
+    "labels": [
+      "role:y",
+      "source:x"
+    ],
+    "dependencies": [
+      {
+        "issue_id": "gx-wisp-vnt",
+        "depends_on_id": "gx-4hw",
+        "type": "discovered-from",
+        "created_at": "2026-10-15T06:50:44Z",
+        "created_by": "Claude",
+        "metadata": "{}"
+      }
+    ],
+    "ephemeral": true,
+    "dependency_count": 0,
+    "dependent_count": 0,
+    "comment_count": 0
+  }
+]

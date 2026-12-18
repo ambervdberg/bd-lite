@@ -1,0 +1,9 @@
+{
+  "name": "bd-lite",
+  "description": "Runs bd prime at session start and before a compaction, so the agent knows the bd-lite tracker.",
+  "version": "1.0.0",
+  "hooks": {
+    "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "bd prime"}]}],
+    "PreCompact": [{"matcher": "", "hooks": [{"type": "command", "command": "bd prime"}]}]
+  }
+}

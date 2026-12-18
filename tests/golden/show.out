@@ -1,0 +1,24 @@
+[
+  {
+    "id": "gx-92i",
+    "title": "First task",
+    "description": "Line one of the description.\n\n- a list item",
+    "acceptance_criteria": "- it works",
+    "status": "in_progress",
+    "priority": 1,
+    "issue_type": "feature",
+    "assignee": "Claude",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T06:50:43Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T06:50:50Z",
+    "started_at": "2026-10-15T06:50:50Z",
+    "lease_expires_at": "2026-10-15T06:55:50Z",
+    "heartbeat_at": "2026-10-15T06:50:50Z",
+    "dependent_count": 1,
+    "dependency_count": 0,
+    "comment_count": 2,
+    "comments_omitted": true,
+    "revision": "-6537347102810316477"
+  }
+]

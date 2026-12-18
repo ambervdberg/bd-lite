@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>bd-lite.server</string>
+  <key>ProgramArguments</key>
+  <array><string>@PYTHON@</string><string>-m</string><string>bd_lite.server.serve</string><string>serve</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>BD_LITE_HOME</key><string>@SERVER_HOME@</string>
+    <key>BD_LITE_CONFIG_HOME</key><string>@CONFIG_HOME@</string>
+    <key>BD_LITE_FRAME_ANCESTORS</key><string>@ANCESTORS@</string>
+    <key>BD_LITE_ALLOWED_HOSTS</key><string>@HOSTS@</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <!-- Restarts after a crash, like Restart=on-failure on Linux. -->
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+</dict>
+</plist>

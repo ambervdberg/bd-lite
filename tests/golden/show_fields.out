@@ -1,0 +1,23 @@
+[
+  {
+    "id": "gx-ogv",
+    "title": "Ext ref two",
+    "description": "Comment from file\nsecond line\n",
+    "design": "D",
+    "acceptance_criteria": "Works",
+    "notes": "N",
+    "status": "open",
+    "priority": 2,
+    "issue_type": "task",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T06:51:21Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T06:51:23Z",
+    "started_at": "2026-10-15T06:51:22Z",
+    "external_ref": "team:gx-2",
+    "dependent_count": 0,
+    "dependency_count": 0,
+    "comment_count": 0,
+    "revision": "-7004543825814750747"
+  }
+]

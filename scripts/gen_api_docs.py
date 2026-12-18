@@ -1,0 +1,141 @@
+"""Generate the HTTP reference with checked route coverage."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from scripts.genblock import ROOT, replace_block, write_doc  # noqa: E402
+from bd_lite.server.api import ADMIN_WRITES, GET_ROUTES, REPO_READS, REPO_WRITES  # noqa: E402
+
+DOC = ROOT / "wiki" / "src" / "content" / "docs" / "reference" / "http-api.md"
+HAND_WIRED = {
+    ("GET", "/board/login"): ("internal", "Query: `token`, optional `repo`.", "No JSON. A valid login returns 303 to `/board`, keeping `repo`, and sets the board cookie when a token is configured. A wrong token returns 401 HTML. Board off returns 404 HTML."),
+    ("GET", "/api/r/<repo>/attachment"): ("stable", "Query: `id`, `name`.", "The raw file, not JSON. PDF uses attachment disposition, other types use inline. Markdown is served as plain UTF-8 text. Responses set nosniff and a restrictive Content-Security-Policy."),
+    ("GET", "/api/r/<repo>/export"): ("stable", "Optional `all=true` includes ephemeral issues and memories.", "Plain UTF-8 JSONL. Issue records use the export shape. Memory records have `_type` equal to `memory`, `key`, `value`. No enclosing JSON array."),
+    ("POST", "/api/admin/backup"): ("internal", "JSON: `day` in YYYY-MM-DD form, optional `upload_dir` naming an existing non-symlink staging directory under server home. Makes a consistent database snapshot and JSONL exports.", "JSON with absolute `folder` path. Backup failures return 500."),
+}
+
+# Each entry gives stability, input and output in that order.
+ROUTE_DOCS = {
+    **HAND_WIRED,
+    ("GET", "/api/health"): ("stable", "No query parameters.", 'JSON with `ok`, `board`, `board_startup`, `writable`, `schema`, `version`, `home`, `backup`. `backup` is null or the saved backup status with `ok`, `day`, `at`, `error`. Without a valid token when one is configured, answers only `{"ok": true, "auth": "token"}`.'),
+    ("GET", "/api/repos"): ("stable", "No query parameters.", 'Array of `{"name": "repo", "prefix": "task"}`.'),
+    ("GET", "/api/changes"): ("internal", "Query: `since` defaults to 0, optional `repo`, `include_ephemeral` defaults to false.", 'JSON with `seq` and `issues`. Each issue uses the list shape plus `repo`. Returns the current snapshot of each changed issue after `since`, ordered by its last event. Ephemeral issues stay out unless requested. `seq` is the greater of the journal maximum and `since`.'),
+    ("GET", "/board"): ("internal", "Optional `repo` selects a repo in the board UI.", "HTML board page, not JSON. Answers 404 HTML when the board is off and 401 HTML when a token is required."),
+    ("GET", "/api/settings"): ("internal", "No query parameters.", "JSON with `board`, `board_startup`, `writable`, `board_actor`, `beads_repos` as an array of names, journal maximum `seq`, the running `version`, effective boolean `update_check`, and `new_version` as a version string or null."),
+    ("GET", "/api/modes"): ("internal", "Optional `settled=true` refuses an active tracker or beads switch with 409.", 'JSON with `default` and `repos`, such as `{"default": "tracker", "repos": {"repo": "beads"}}`.'),
+    ("GET", "/api/stream"): ("internal", "No query parameters.", 'Server-Sent Events, not a JSON response body. Sends `event: change` with JSON `data: {"seq": 1}` on connection and after committed writes. Idle connections get `: ping` after 15 seconds. Notifications may combine writes and the sequence need not change for a settings write. Fetch `/api/changes` to get issue snapshots. At most 8 streams can be open.'),
+    ("GET", "/api/r/<repo>/list"): ("stable", "Query: repeated or comma-separated `status`, `label`, `exclude_label`, `label_any`. Optional `type`, `include_ephemeral`, `ephemeral`, `all`, `created_after`, `closed_after`, `title_contains`, `assignee`, `parent`, `external_contains`, repeated `meta=key=value`, and `limit` default 50. Closed issues stay out unless `all` or `status` asks for them. Ephemeral issues stay out unless requested.", "Array of list issues."),
+    ("GET", "/api/r/<repo>/ready"): ("stable", "Query: repeated or comma-separated `label`, `exclude_label`, and `limit` default 10.", "Array of list issues that are open or have a passed defer date and are not blocked, excluding ephemeral issues. A passed defer date appears as open with no `defer_until`."),
+    ("GET", "/api/r/<repo>/show"): ("stable", "Query: repeated or comma-separated `id`, optional `include_dependents`.", "Array of show issues. Missing IDs cause 404."),
+    ("GET", "/api/r/<repo>/deps"): ("stable", "Query: repeated or comma-separated `id`, `direction` default `down` or `up`, optional `type`.", "For several IDs with direction down, returns an array of dependency edges. Otherwise returns base issues on the other end with `dependency_type`."),
+    ("GET", "/api/r/<repo>/comments"): ("stable", "Query: `id`.", "Array of comments, ordered by creation time and insertion order."),
+    ("GET", "/api/r/<repo>/children"): ("stable", "Query: `id` of the parent.", "Array of list issues, including closed and ephemeral children."),
+    ("GET", "/api/r/<repo>/search"): ("stable", "Query: `q`, `limit` default 50. Searches title, description and ID without case sensitivity, including closed issues and excluding ephemeral issues.", "Array of list issues without `dependencies`."),
+    ("GET", "/api/r/<repo>/human"): ("stable", "No query parameters.", "Array of base issues with label `human` that are not closed, or null when none match, to match beads output for an empty queue."),
+    ("GET", "/api/r/<repo>/stats"): ("stable", "No query parameters.", "JSON with `schema_version` equal to 1 and `summary` containing `average_lead_time_hours`, `blocked_issues`, `closed_issues`, `deferred_issues`, `epics_eligible_for_closure` equal to 0, `in_progress_issues`, `open_issues`, `pinned_issues`, `ready_issues`, `total_issues`. Ephemeral issues are excluded."),
+    ("GET", "/api/r/<repo>/memories"): ("stable", "Optional `q` matches key or value without case sensitivity.", 'Array of `{"key": "name", "value": "text"}`, ordered by key.'),
+    ("GET", "/api/r/<repo>/events"): ("stable", "Query: `since` default 0, optional `issue` to filter by issue ID.", "Array of events with `seq` greater than `since`, ordered by sequence. The event journal is never pruned by age. Removing a repo deletes its journal."),
+    ("GET", "/api/r/<repo>/query"): ("stable", "Query: `q` expression, `all` to include closed issues, `limit` default 50. A status in the expression also allows closed issues. Ephemeral issues are excluded.", "Array of list issues."),
+    ("GET", "/api/r/<repo>/stale"): ("stable", "Query: `days` default 30, repeated or comma-separated `status` default open and in_progress, `limit` default 50.", "Array of list issues older than the update cutoff, oldest first, excluding ephemeral issues."),
+    ("GET", "/api/r/<repo>/rules"): ("internal", "No query parameters.", "Array of rules, ordered by `label` and `key`."),
+    ("POST", "/api/r/<repo>/create"): ("stable", "JSON: required `actor`, `issues` array, optional `owner`. Each issue needs `title`. Optional fields are `description`, `acceptance_criteria`, `design`, `notes`, `priority` default 2, `issue_type` default task, `assignee`, `external_ref`, `ephemeral`, `metadata`, `labels` array, `parent`, `deps` array of type:target strings. An empty dependency type means blocks. Metadata maps non-empty text keys to text values.", "Array of created base issues."),
+    ("POST", "/api/r/<repo>/update"): ("stable", "JSON: required `actor`, `ids` array. Optional `claim`, `if_assignee`, `if_status`, `set`, `add_labels`, `remove_labels`, `set_metadata`, `unset_metadata`, `parent`. `set` accepts `title`, `description`, `acceptance_criteria`, `design`, `notes`, `status`, `priority`, `assignee`, `issue_type`, `external_ref`. Empty `parent` removes the parent. Claim sets assignee to actor and status to in_progress.", 'JSON `{"updated": [{"id": "task-example", "title": "Title"}]}`. See [partial failures](#errors).'),
+    ("POST", "/api/r/<repo>/reorder"): ("internal", "JSON: `actor`, ordered `ids` array, `moved` ID, optional `priority`.", 'JSON `{"reordered": 2, "moved": "task-example"}`.'),
+    ("POST", "/api/r/<repo>/close"): ("stable", "JSON: `actor`, `ids` array, optional `reason` default Closed, `force` to override another assignee.", 'JSON with `closed` array of objects with `id`, `title`, `reason`.'),
+    ("POST", "/api/r/<repo>/reopen"): ("stable", "JSON: `actor`, `ids` array.", "JSON with `reopened` array of objects with `id`, `title`. Clears close and defer fields."),
+    ("POST", "/api/r/<repo>/defer"): ("stable", "JSON: `actor`, `ids` array, optional `until` in YYYY-MM-DDTHH:MM:SSZ form. Empty means no wake date. A passed date leaves the issue open.", "JSON with `deferred` array of objects with `id`, `title`."),
+    ("POST", "/api/r/<repo>/undefer"): ("stable", "JSON: `actor`, `ids` array.", "JSON with `undeferred` array of objects with `id`, `title`."),
+    ("POST", "/api/r/<repo>/dep"): ("stable", "JSON: `actor`, `op` add or remove, `issue`, `depends_on`, optional `type` default blocks.", "JSON with `issue` and `depends_on` objects containing `id`, `title`, plus `type`."),
+    ("POST", "/api/r/<repo>/label"): ("stable", "JSON: `actor`, `op` add or remove, `ids` array, `label`.", 'JSON with `ids` array and `label`.'),
+    ("POST", "/api/r/<repo>/comment"): ("stable", "JSON: `actor`, `id`, non-empty `text`.", "A comment object plus issue `title`."),
+    ("POST", "/api/r/<repo>/human-respond"): ("stable", "JSON: `actor`, `id`, `text`. Adds a comment prefixed with Response: and closes with reason Responded.", 'JSON with `id`.'),
+    ("POST", "/api/r/<repo>/remember"): ("stable", "JSON: non-empty `text`, optional `key`. A missing key is derived from the text.", "JSON with `key`, `value`. Replaces a memory with the same key."),
+    ("POST", "/api/r/<repo>/forget"): ("stable", "JSON: `key`.", "JSON with removed `key`, `value`."),
+    ("POST", "/api/r/<repo>/import"): ("stable", "Raw UTF-8 JSONL body using export records, not a JSON object. Blank lines are ignored. Issues are upserted by `id`, memories by `key`. Unknown issue fields survive export.", 'JSON `{"issues": 1, "memories": 0}` with imported record counts.'),
+    ("POST", "/api/r/<repo>/attach"): ("stable", "JSON: `actor`, `id`, `name`, base64 `data`. Files are limited to 10 MB. Allowed types are PNG, JPEG, GIF, WebP, PDF and UTF-8 Markdown with matching extensions. Names must be base names of 1 to 200 characters without a leading dot or control characters.", "JSON with `id`, `name`, `content_type`, `size`, `created_at`, `created_by`. `size` is the file size. Duplicate names on the same issue are refused."),
+    ("POST", "/api/r/<repo>/attachment-delete"): ("stable", "JSON: `actor`, `id`, `name`.", "JSON with `id`, `name`, `removed_at`, `removed_by`."),
+    ("POST", "/api/admin/repos"): ("internal", "JSON: `name`, `prefix`.", "JSON with `name`, `prefix`. Adding the same pair again succeeds."),
+    ("POST", "/api/admin/init-repo"): ("internal", "JSON: `name`, `prefix`. Requires writes on and refuses an existing repo.", "JSON with `name`, `prefix`."),
+    ("POST", "/api/admin/remove-repo"): ("internal", "JSON: `name`, optional `force`. A repo with issues needs force. Removes repo data including events, rules and attachments.", "JSON with `name`, `prefix`, `issues_removed`."),
+    ("POST", "/api/admin/writable"): ("internal", "JSON: `writable`, optional `beads_switch`, `release_beads_switch`, `keep_tracker_switch`. Switch IDs protect the write freeze. Conflicting switches return 409.", "JSON with boolean `writable`."),
+    ("POST", "/api/admin/mode"): ("internal", "JSON: optional `repos` mapping names to tracker or beads, optional `default` mode. Unknown repos are refused.", "JSON with `default` and `repos` mapping."),
+    ("POST", "/api/admin/settings"): ("internal", "JSON: `key` must be board_actor, `value` must be non-empty text on one line.", "JSON with `key`, trimmed `value`."),
+    ("POST", "/api/admin/rule"): ("internal", "JSON: `repo`, `label`, `key`, optional `values` array, `hint`, `remove`. An empty values list allows any non-empty value. Create, update and label writes check rules when adding the label or touching the metadata key. Imports and switches do not check rules.", "A rule object, or `label`, `key`, `removed` true when removing."),
+    ("POST", "/api/admin/replace-repo"): ("internal", "JSON: `name`, `prefix`, `issues_jsonl`, `events_jsonl`. Requires writes off. Replaces issues and memories, appends unseen source events and keeps attachments.", "JSON with counts `issues`, `memories`, `events`."),
+    ("POST", "/api/admin/replace-repos"): ("internal", "JSON: `repos` array of replacement objects with `name`, `prefix`, `issues_jsonl`, `events_jsonl`, optional `switch_id`. Requires writes off. During a tracker switch the ID and repo set must match. All repos are replaced in one transaction.", "JSON with `repos` mapping repo names to counts `issues`, `memories`, `events`."),
+    ("POST", "/api/admin/tracker-switch"): ("internal", "JSON: non-empty `id`, `action` begin, finish or abort. Begin also needs `repos` mapping names to prefixes, boolean `default` and `resume`. Begins or resumes a write freeze, finishes it or aborts it.", 'JSON `{"ok": true}`, also `finished: true` when that switch already finished.'),
+    ("POST", "/api/admin/board-startup"): ("internal", "JSON: boolean `startup`. Changes only the startup setting.", "JSON with boolean `board_startup`."),
+    ("POST", "/api/admin/board"): ("internal", "JSON: boolean `board`.", "JSON with boolean `board`."),
+    ("POST", "/api/admin/update-check"): ("internal", "JSON: boolean `on`. Turns the daily version check on or off.", "JSON with boolean `update_check`."),
+}
+
+INTRO = """## Requests and authentication
+
+- Base URL: `http://127.0.0.1:8790`.
+- Repo name: replace `<repo>` with a URL-encoded registered repo name.
+- POST header: send `X-BD-Lite: 1`. Bodies are JSON objects except the import route.
+- Token: when configured, send `Authorization: Bearer <token>` or the board cookie `bd_lite_token`. The login link from `bd-lite board start` sets the cookie and keeps its repo selection. With no configured token, token checks pass. A non-loopback bind requires a token. See [Token](../../guides/several-machines/#token) for details.
+- Host and Origin: see [Host and Origin checks](../../guides/several-machines/#host-and-origin-checks). For example, set `BD_LITE_ALLOWED_HOSTS=tracker.example.com` to allow that host.
+
+JSON responses use UTF-8. Successful JSON routes return 200. Boolean query values are true only for `1` or `true`. A scalar query uses its last value. Numeric query values must be non-negative integers. A limit of 0 means no limit.
+
+## Shared shapes
+
+- Base issue: `id`, `title`, `description`, `acceptance_criteria`, `design`, `notes`, `status`, `priority`, `issue_type`, `assignee`, `owner`, `external_ref`, `created_at`, `created_by`, `updated_at`, `started_at`, `closed_at`, `close_reason`, `defer_until`. Empty text fields are omitted. Priority is always present. Optional fields are `rank` when ordered, non-empty `labels` array, non-empty `metadata` object and `ephemeral` when true. Unknown imported fields are preserved too.
+- List issue: base issue plus `dependency_count`, `dependent_count`, `comment_count`, optional non-empty `dependencies` array of dependency edges and optional `parent`. Dependency counts here count blocks edges only.
+- Show issue: base issue plus all-edge `dependency_count`, `dependent_count`, `comment_count`. Optional `dependencies` and requested `dependents` hold brief objects with `id`, `title`, `status`, `priority`, `issue_type`, `created_at`, `updated_at`, `dependency_type`. Those brief timestamps are zero timestamps. `comments_omitted` is true when comments exist. Optional `attachments` entries have `name`, `content_type`, `size`, `created_at`, `created_by`, `url`.
+- Dependency edge: `issue_id`, `depends_on_id`, `type`, `created_at`, `created_by`, `metadata`.
+- Comment: `id`, `issue_id`, `author`, `text`, `created_at`.
+- Export issue: base issue plus `_type` equal to issue, dependency counts as in list, optional non-empty `comments` and `dependencies` arrays. Attachments are not included.
+- Event: `seq`, `ts`, `op`, `issue_id`, `issue` as the base snapshot after the change. Non-empty `actor` is included. Optional `dep` has `kind`, `target`, `metadata`. Optional `comment` has `id`, `author`, `text`, `created_at`, `source`. Optional `attachment` holds attachment event data such as `name` for removal. `op` is `create`, `update`, `close`, `comment`, `dep_add`, `dep_remove` or `attachment_remove`. Adding an attachment and writing a memory record no event. Imported event payloads are preserved.
+- Rule: `label`, `key`, `values` array, `hint`.
+
+## Errors
+
+Error JSON is `{"error": "message", "exit": 1, "stderr": [], "json": null}`. `error` is the message, `exit` is the bd-compatible process exit code, `stderr` is an array of output lines, and `json` is an optional bd-compatible payload for callers using JSON output. Defaults are exit 1, empty stderr and null json. Compare-and-set mismatches on update can use exit 13.
+
+| Code | When | What to do |
+| --- | --- | --- |
+| 400 | Bad input or a refused operation. | Read the error and correct the request. For a partial update, check which IDs were saved before retrying. |
+| 401 | A missing or wrong token. | Send the configured server token. |
+| 403 | Host, Origin or POST header refused. | Check the headers and [Host and Origin settings](../../guides/several-machines/#host-and-origin-checks). |
+| 404 | A route, repo, issue or attachment was not found. | Check the path, repo name, issue ID and file name. |
+| 409 | The request conflicts with the current state. | Check the write setting, repo mode and any running switch before retrying. |
+| 413 | A file is over 10 MB or a request body is over 16 MB. | Send a smaller file or split the request. |
+| 415 | A file type is unsupported or does not match its extension. | Use an allowed file type with the matching extension. |
+| 500 | An internal error or backup failure. | Check the server logs and the backup folder if a backup failed. |
+| 503 | The notifier is closed or too many streams are open. | Reconnect after the server restarts, or close an unused stream. |
+
+A method other than GET or POST gets the plain 501 HTML answer of the Python HTTP server, not error JSON. Repo writes check global read-only state first and return 409. A repo in beads mode also returns 409 with `json` equal to `{"mode": "beads"}`. Admin routes generally work while writes are off, though init-repo requires writes on and replacement routes require writes off. An active tracker switch blocks repos, remove-repo, mode and replace-repo admin writes.
+
+Update can commit some IDs and refuse others. Its partial failure uses status 400 with `error` equal to the first stderr line, `exit`, `stderr` and `json` equal to `{"updated": [{"id": "task-example", "title": "Title"}]}`. The updated IDs have already been committed. A successful update returns only `updated`.
+
+## Routes
+"""
+
+
+def routes() -> set[tuple[str, str]]:
+    return ({("GET", path) for path in GET_ROUTES}
+            | {("GET", f"/api/r/<repo>/{action}") for action in REPO_READS}
+            | {("POST", f"/api/r/<repo>/{action}") for action in REPO_WRITES}
+            | {("POST", f"/api/admin/{action}") for action in ADMIN_WRITES}
+            | HAND_WIRED.keys())
+
+
+def generate() -> str:
+    actual = routes()
+    missing, stale = actual - ROUTE_DOCS.keys(), ROUTE_DOCS.keys() - actual
+    if missing or stale:
+        raise ValueError(f"route documentation mismatch: missing {sorted(missing)}, stale {sorted(stale)}")
+    lines = [INTRO.rstrip()]
+    for method, path in sorted(actual):
+        stability, request, answer = ROUTE_DOCS[method, path]
+        lines += ["", f"### `{method} {path}`", "", f"Stability: **{stability}**.", "", f"Request: {request}", "", f"Answer: {answer}"]
+    return replace_block(DOC.read_text(encoding="utf-8"), "\n".join(lines))
+
+
+if __name__ == "__main__":
+    write_doc(DOC, generate())

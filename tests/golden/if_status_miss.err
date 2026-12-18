@@ -1,0 +1,3 @@
+Error updating gx-9ct: status mismatch: gx-9ct has status "blocked", expected "open"
+Error: 1 of 1 issues failed to update
+  gx-9ct: updating issue: status mismatch: gx-9ct has status "blocked", expected "open"

@@ -1,0 +1,10 @@
+[Unit]
+Description=bd-lite nightly backup at 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Catches up a night the host was off, like StartWhenAvailable on Windows.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-10-15T06:50:43.506082Z",
+  "created_by": "Claude",
+  "description": "Signal body\n",
+  "ephemeral": true,
+  "id": "gx-wisp-vnt",
+  "issue_type": "signal",
+  "labels": [
+    "role:y",
+    "source:x"
+  ],
+  "owner": "g@example.com",
+  "priority": 2,
+  "schema_version": 1,
+  "status": "open",
+  "title": "A signal",
+  "updated_at": "2026-10-15T06:50:43.506082Z"
+}

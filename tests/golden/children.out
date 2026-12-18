@@ -1,0 +1,31 @@
+[
+  {
+    "id": "gx-7yx.1",
+    "title": "Child",
+    "status": "deferred",
+    "priority": 2,
+    "issue_type": "task",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T06:50:45Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T06:50:53Z",
+    "labels": [
+      "area:ui",
+      "team"
+    ],
+    "dependencies": [
+      {
+        "issue_id": "gx-7yx.1",
+        "depends_on_id": "gx-7yx",
+        "type": "parent-child",
+        "created_at": "2026-10-15T06:50:45Z",
+        "created_by": "Claude",
+        "metadata": "{}"
+      }
+    ],
+    "dependency_count": 0,
+    "dependent_count": 0,
+    "comment_count": 0,
+    "parent": "gx-7yx"
+  }
+]

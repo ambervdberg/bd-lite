@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board</title>
+<link rel="icon" href="data:,">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Board</h1>
+  <button id="new-version" class="version-link" type="button" aria-label="" popovertarget="new-version-note" hidden><span class="dot" aria-hidden="true"></span><span class="v"></span><span class="out"> out</span></button>
+  <div id="new-version-note" popover><p class="vn-head">bd-lite <span class="v"></span> is out</p><p class="vn-sub">You have <span class="running"></span>. To upgrade, run:</p><p class="vn-cmd"><code>bd-lite upgrade</code></p></div>
+  <select id="repo" aria-label="Repo"><option value="">All repos</option></select>
+  <input id="f-text" type="search" placeholder="Search" aria-label="Search">
+  <div id="filters">
+    <input id="f-label" placeholder="Label" aria-label="Label">
+    <select id="f-type" aria-label="Type">
+      <option value="">All types</option><option>task</option><option>bug</option><option>feature</option><option>chore</option><option>epic</option>
+    </select>
+    <select id="f-priority" aria-label="Priority">
+      <option value="">All priorities</option><option value="0">P0</option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option>
+    </select>
+    <button id="needs-you" class="quiet" type="button" aria-pressed="false">Needs you <span id="needs-you-count">(0)</span></button>
+  </div>
+  <button id="new" class="primary edit" type="button">New bead</button>
+</header>
+<div id="banner" class="note warn" role="status" hidden>Read only. Editing is off while the tracker switches or runs on beads.</div>
+<div id="offline" class="note warn" role="status" hidden></div>
+<div id="repo-note" class="note warn" role="status" hidden></div>
+<div id="error" class="note danger" role="alert" hidden></div>
+<div id="no-match" class="note empty-state" role="status" hidden><span>No beads match these filters.</span><button id="clear-filters" type="button">Clear filters</button></div>
+<nav id="colnav" aria-label="Columns">
+  <button type="button" data-status="deferred">Deferred <span id="nav-deferred"></span></button>
+  <button type="button" data-status="open">Open <span id="nav-open"></span></button>
+  <button type="button" data-status="ready">Ready <span id="nav-ready"></span></button>
+  <button type="button" data-status="in_progress">In progress <span id="nav-in_progress"></span></button>
+  <button type="button" data-status="blocked">Blocked <span id="nav-blocked"></span></button>
+  <button type="button" data-status="closed">Closed <span id="nav-closed"></span></button>
+</nav>
+<main class="board">
+  <section class="col folded" data-status="deferred" aria-labelledby="h-deferred"><button type="button" class="rail" data-fold="deferred" aria-expanded="false" aria-controls="col-deferred"><span class="rail-name"><span>Deferred</span> <span id="rail-deferred"></span></span><span aria-hidden="true">›</span></button><h2 id="h-deferred">Deferred <span id="count-deferred"></span><button type="button" class="fold" data-fold="deferred" aria-label="Fold Deferred"><span aria-hidden="true">‹</span></button></h2><div class="cards" id="col-deferred"></div></section>
+  <section class="col" data-status="open" aria-labelledby="h-open"><h2 id="h-open">Open <span id="count-open"></span></h2><div class="cards" id="col-open"></div></section>
+  <section class="col" data-status="ready" aria-labelledby="h-ready"><h2 id="h-ready">Ready <span id="count-ready"></span></h2><div class="cards" id="col-ready"></div></section>
+  <section class="col" data-status="in_progress" aria-labelledby="h-in_progress"><h2 id="h-in_progress">In progress <span id="count-in_progress"></span></h2><div class="cards" id="col-in_progress"></div></section>
+  <section class="col" data-status="blocked" aria-labelledby="h-blocked"><h2 id="h-blocked">Blocked <span id="count-blocked"></span></h2><div class="cards" id="col-blocked"></div></section>
+  <section class="col folded" data-status="closed" aria-labelledby="h-closed"><button type="button" class="rail" data-fold="closed" aria-expanded="false" aria-controls="col-closed"><span class="rail-name"><span>Closed</span> <span id="rail-closed"></span></span><span aria-hidden="true">‹</span></button><h2 id="h-closed">Closed, last 7 days <span id="count-closed"></span><button type="button" class="fold" data-fold="closed" aria-label="Fold Closed"><span aria-hidden="true">›</span></button></h2><div class="cards" id="col-closed"></div></section>
+</main>
+<div id="backdrop" hidden></div>
+<aside id="detail" class="panel" role="dialog" aria-modal="true" aria-labelledby="d-heading" hidden>
+  <div class="panel-head"><div class="head-inner"><button id="d-close-panel" class="head-back" type="button" aria-label="Back to board"><span aria-hidden="true">←</span> Board</button><span class="head-sep" aria-hidden="true"></span><h2 id="d-heading" tabindex="-1"><span id="d-id" class="head-id"></span><span id="d-repo" class="head-repo"></span></h2></div></div>
+  <div id="d-body">
+  <p id="d-readonly-note" class="note warn" hidden>Read only. Editing is off right now.</p>
+  <p id="d-error" class="note danger" role="alert" hidden><span class="msg"></span><button id="d-error-dismiss" class="dismiss" type="button" aria-label="Dismiss error"></button></p>
+  <div class="d-cols">
+  <div id="d-top">
+  <label for="d-title" class="sr-only">Title</label><textarea id="d-title" class="edit-ctl" rows="1"></textarea>
+  </div>
+  <div id="d-side">
+  <div class="field"><label for="d-status">Status</label>
+  <select id="d-status" class="edit-ctl">
+    <option value="deferred">Deferred</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="closed">Closed</option>
+  </select>
+  <p id="d-defer" class="sub" hidden></p></div>
+  <div class="row">
+    <div class="field"><label for="d-type">Type</label><select id="d-type" class="edit-ctl"><option>task</option><option>bug</option><option>feature</option><option>chore</option><option>epic</option><option>signal</option></select></div>
+    <div class="field"><label for="d-priority">Priority</label><select id="d-priority" class="edit-ctl"><option value="0">P0</option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option></select></div>
+  </div>
+  <div class="field"><label for="d-assignee">Assignee</label><input id="d-assignee" class="edit-ctl" placeholder="No one"></div>
+  <div class="field human-row"><label class="human-toggle"><input id="d-human" class="edit-ctl" type="checkbox"> For human</label><button id="d-human-info" class="info" type="button" popovertarget="d-human-note" aria-label="About For human"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button><div id="d-human-note" popover>A person must answer or act on this item. Agents leave it alone.</div></div>
+  <div class="field"><label for="d-labels">Labels, comma separated</label><input id="d-labels" class="edit-ctl"></div>
+  <section class="links">
+  <div class="links-head"><h3>Parent</h3><button class="add-link edit" type="button" aria-expanded="false" aria-controls="parent-form">+ Add</button></div>
+  <ul id="d-parent" class="plain empty-note"></ul>
+  <div id="parent-form" class="row add-form edit" hidden>
+    <input id="d-parent-id" placeholder="Parent bead id" aria-label="Parent bead id">
+    <button id="d-parent-set" type="button">Set</button>
+  </div>
+  </section>
+  <section class="links">
+  <div class="links-head"><h3>Children</h3><button class="add-link edit" type="button" aria-expanded="false" aria-controls="child-form">+ Add</button></div>
+  <ul id="d-children" class="plain empty-note"></ul>
+  <div id="child-form" class="row add-form edit" hidden>
+    <input id="d-child-id" placeholder="Child bead id" aria-label="Child bead id">
+    <button id="d-child-add" type="button">Add child</button>
+  </div>
+  </section>
+  <section class="links">
+  <div class="links-head"><h3>Dependencies</h3><button class="add-link edit" type="button" aria-expanded="false" aria-controls="dep-form">+ Add</button></div>
+  <ul id="d-deps" class="plain empty-note"></ul>
+  <div id="dep-form" class="row add-form edit" hidden>
+    <input id="d-dep-id" placeholder="Bead id" aria-label="Bead id">
+    <select id="d-dep-type" aria-label="Dependency type"><option value="blocks">blocks</option><option value="discovered-from">discovered-from</option><option value="related">related</option></select>
+    <button id="d-dep-add" type="button">Add</button>
+  </div>
+  </section>
+  <section class="links close-block edit">
+  <div class="links-head"><h3>Close</h3></div>
+  <div class="row"><input id="d-reason" placeholder="Reason" aria-label="Close reason"><button id="d-close" type="button">Close bead</button></div>
+  </section>
+  </div>
+  <div id="d-main">
+  <div class="md-head"><label for="d-description">Description</label><button id="d-description-edit" class="edit small" type="button" aria-label="Edit description">Edit</button></div>
+  <div id="d-description-view" class="md md-view"></div>
+  <textarea id="d-description" class="edit-ctl" hidden></textarea>
+  <div class="md-head"><label for="d-acceptance">Acceptance criteria</label><button id="d-acceptance-edit" class="edit small" type="button" aria-label="Edit acceptance criteria">Edit</button></div>
+  <div id="d-acceptance-view" class="md md-view"></div>
+  <textarea id="d-acceptance" class="edit-ctl" hidden></textarea>
+  <div id="d-design-block" hidden><p class="md-head md-name">Design</p><div id="d-design" class="md"></div></div>
+  <div id="d-notes-block" hidden><p class="md-head md-name">Notes</p><div id="d-notes" class="md"></div></div>
+  <section id="d-attachments-block" aria-labelledby="d-attachments-heading">
+    <h3 id="d-attachments-heading" class="main-h">Attachments <span id="d-attachments-count">0</span></h3>
+    <div id="d-attachments" aria-live="polite"></div>
+    <p id="d-attachments-empty">No files yet.</p>
+    <button id="d-attachment-add" class="edit" type="button">Add file</button>
+    <input id="d-attachment-input" type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.md" hidden>
+    <div id="d-attachment-drop" class="edit" hidden>Drop files to attach</div>
+    <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-name" hidden>
+      <div class="viewer-panel">
+        <div class="viewer-head"><h2 id="viewer-name"></h2><button id="viewer-close" type="button" aria-label="Close">✕</button></div>
+        <div id="viewer-body"></div>
+      </div>
+    </div>
+  </section>
+  <h3 class="main-h">Comments</h3>
+  <ul id="d-comments" class="plain empty-note"></ul>
+  <div class="new-comment edit"><label for="d-comment" class="sr-only">New comment</label><textarea id="d-comment" placeholder="Write a comment"></textarea><div class="actions"><button id="d-comment-add" type="button">Add comment</button></div></div>
+  <h3 class="main-h">History</h3>
+  <button id="d-history" class="small" type="button">Show history</button>
+  <ul id="d-events" class="plain"></ul>
+  </div>
+  </div>
+  </div>
+  <div class="save-bar edit" hidden><span class="save-note">Unsaved changes</span><button id="d-cancel-edit" type="button">Discard</button><button id="d-save" class="primary" type="button">Save</button></div>
+</aside>
+<aside id="create" class="panel" role="dialog" aria-modal="true" aria-labelledby="c-heading" hidden>
+  <div class="panel-head"><h2 id="c-heading">New bead</h2><button id="c-cancel" type="button" aria-label="Close panel">✕</button></div>
+  <p id="c-error" class="note danger" role="alert" hidden><span class="msg"></span><button id="c-error-dismiss" class="dismiss" type="button" aria-label="Dismiss error"></button></p>
+  <label for="c-repo">Repo</label><select id="c-repo"></select>
+  <label for="c-title">Title</label><input id="c-title">
+  <div class="row">
+    <div><label for="c-type">Type</label><select id="c-type"><option>task</option><option>bug</option><option>feature</option><option>chore</option><option>epic</option></select></div>
+    <div><label for="c-priority">Priority</label><select id="c-priority"><option value="0">P0</option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option></select></div>
+  </div>
+  <label for="c-labels">Labels, comma separated</label><input id="c-labels">
+  <label for="c-parent">Parent bead id, optional</label><input id="c-parent">
+  <label for="c-description">Description</label><textarea id="c-description"></textarea>
+  <label for="c-acceptance">Acceptance criteria</label><textarea id="c-acceptance"></textarea>
+  <div class="actions save-bar"><button id="c-submit" class="primary" type="button">Create</button></div>
+</aside>
+<script>/*MARKDOWN*/</script>
+<script>/*JS*/</script>
+<script>/*ATTACHMENTS*/</script>
+<script>/*DRAG*/</script>
+</body>
+</html>

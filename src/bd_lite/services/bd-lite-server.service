@@ -1,0 +1,13 @@
+[Unit]
+Description=bd-lite tracker server
+
+[Service]
+ExecStart="@PYTHON@" -m bd_lite.server.serve serve
+Restart=on-failure
+RestartSec=2
+EnvironmentFile=-@CONFIG_PATH@/server.env
+Environment="BD_LITE_HOME=@SERVER_HOME@"
+Environment="BD_LITE_CONFIG_HOME=@CONFIG_HOME@"
+
+[Install]
+WantedBy=default.target

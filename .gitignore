@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+tests/page_scripts/node_modules/
+.claude/tmp/
+wiki/node_modules/
+wiki/dist/
+wiki/dist.new/
+wiki/dist.log
+wiki/.astro/

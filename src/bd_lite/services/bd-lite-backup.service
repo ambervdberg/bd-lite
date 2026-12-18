@@ -1,0 +1,11 @@
+[Unit]
+Description=bd-lite nightly backup
+After=bd-lite-server.service
+Wants=bd-lite-server.service
+
+[Service]
+Type=oneshot
+ExecStart="@PYTHON@" -m bd_lite.server.serve backup
+EnvironmentFile=-@CONFIG_PATH@/server.env
+Environment="BD_LITE_HOME=@SERVER_HOME@"
+Environment="BD_LITE_CONFIG_HOME=@CONFIG_HOME@"

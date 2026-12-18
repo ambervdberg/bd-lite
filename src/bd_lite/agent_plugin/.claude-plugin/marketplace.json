@@ -1,0 +1,11 @@
+{
+  "name": "bd-lite",
+  "owner": {"name": "bd-lite"},
+  "plugins": [
+    {
+      "name": "bd-lite",
+      "source": "./plugins/bd-lite",
+      "description": "Runs bd prime at session start and before a compaction, so the agent knows the bd-lite tracker."
+    }
+  ]
+}

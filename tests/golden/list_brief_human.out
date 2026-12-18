@@ -1,0 +1,19 @@
+[
+  {
+    "id": "gx-p12",
+    "title": "Brief probe",
+    "status": "open",
+    "priority": 2,
+    "issue_type": "task",
+    "owner": "g@example.com",
+    "created_at": "2026-10-15T09:04:16Z",
+    "created_by": "Claude",
+    "updated_at": "2026-10-15T09:04:16Z",
+    "labels": [
+      "human"
+    ],
+    "dependency_count": 0,
+    "dependent_count": 0,
+    "comment_count": 0
+  }
+]
