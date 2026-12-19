@@ -168,18 +168,24 @@ The two `startup` commands change only the startup setting. See [Board](../../ho
 ## Upgrade
 
 ```bash
+bd-lite upgrade
+```
+
+It asks uv whether a newer release exists. With none, it says so and leaves the server running. Otherwise it makes a local backup and runs these steps, which you can also run by hand:
+
+```bash
 bd-lite stop
 uv tool upgrade bd-lite
 bd-lite setup --yes
 ```
 
-Stop first. Windows cannot replace the tool's files while its server runs. The setup at the end installs the new service files and starts the server.
+It then checks that `bd version` shows the new version. On Windows the steps run in a new window after `bd-lite upgrade` ends, since Windows cannot replace the tool's files while bd-lite runs from them. That window waits until no bd-lite program holds the files and keeps a log. When a step fails, it names the step and the command that repairs it.
 
 `uv tool upgrade` keeps the extras of your install. To add an extra later, run `uv tool install --reinstall 'bd-lite[azure,s3]'` with your extras between stop and setup. Setup warns when `backup.env` names a target whose extra is missing. See [Backup](../backup/).
 
 ### Upgrade a checkout install
 
-`bd-lite upgrade <tag>` is for an editable install from a git checkout, made with `uv tool install --editable '<checkout>'`. On a normal install it prints the three commands above and exits 1.
+`bd-lite upgrade <tag>` is for an editable install from a git checkout, made with `uv tool install --editable '<checkout>'`. On a normal install a tag is refused.
 
 ```bash
 bd-lite upgrade v1.2.3

@@ -88,7 +88,9 @@ class ServerCase(unittest.TestCase):
         if export is None:
             def export(tag, dest):
                 return dest / "wiki"
-        with mock.patch.multiple(wiki_server, DIST=self.dist, NEXT=self.root / "dist.new"):
+        with mock.patch.multiple(
+            wiki_server, DIST=self.dist, NEXT=self.root / "dist.new", EXPORT=self.root / ".export-tmp"
+        ):
             return wiki_server.rebuild(self.state, "/base/", "v0.10.0", build, export)
 
     def test_failed_rebuild_keeps_old_dist(self):
@@ -111,6 +113,28 @@ class ServerCase(unittest.TestCase):
         self.assertEqual(self.state.status, "ready")
         self.assertEqual((self.dist / "index.html").read_text(encoding="utf-8"), "new")
         self.assertFalse((self.root / "dist.new").exists())
+
+    def test_rebuild_builds_the_given_release_label(self):
+        build = mock.Mock(return_value=(False, "x"))
+        with mock.patch.multiple(
+            wiki_server, DIST=self.dist, NEXT=self.root / "dist.new", EXPORT=self.root / ".export-tmp"
+        ):
+            wiki_server.rebuild(self.state, "/base/", "abc123", build, lambda ref, dest: dest / "wiki", release="1.0.0")
+        self.assertEqual(build.call_args.kwargs["release"], "1.0.0")
+
+    def test_rebuild_exports_next_to_the_output(self):
+        seen = []
+
+        def export(ref, dest):
+            seen.append(dest.parent)
+            return dest / "wiki"
+
+        with mock.patch.multiple(
+            wiki_server, DIST=self.dist, NEXT=self.root / "dist.new", EXPORT=self.root / ".export-tmp"
+        ):
+            wiki_server.rebuild(self.state, "/base/", "abc123", mock.Mock(return_value=(False, "x")), export)
+        self.assertEqual(seen, [self.root / ".export-tmp"])
+        self.assertEqual(os.stat(seen[0]).st_dev, os.stat(self.root).st_dev)
 
     def test_failed_export_keeps_old_dist(self):
         self.built()
@@ -303,48 +327,83 @@ class ReleaseCase(unittest.TestCase):
                 self.assertEqual(wiki_server.latest_tag(run), "v0.10.0")
                 self.assertIn("tag fetch failed, using local tags", stdout.getvalue())
 
-    def test_new_release_rebuilds_and_returns_tag(self):
-        state = wiki_server.BuildState()
-        latest = mock.Mock(return_value="v0.10.0")
-        rebuild = mock.Mock(return_value=True)
-        with mock.patch("sys.stdout", new_callable=io.StringIO) as stdout:
-            self.assertEqual(wiki_server.check_for_release(state, "/base/", "v0.9.0", latest, rebuild), "v0.10.0")
-        rebuild.assert_called_once_with(state, "/base/", "v0.10.0")
-        self.assertIn("wiki release v0.10.0", stdout.getvalue())
+    def test_public_main_fetches_into_its_own_ref_and_reads_version(self):
+        run = mock.Mock(side_effect=[
+            subprocess.CompletedProcess([], 0),
+            subprocess.CompletedProcess([], 0, stdout="abc123\n"),
+            subprocess.CompletedProcess([], 0, stdout='[project]\nname = "x"\nversion = "1.0.0"\n'),
+        ])
+        self.assertEqual(wiki_server.public_main(run), ("abc123", "1.0.0"))
+        self.assertEqual(run.call_args_list[0].args[0], [
+            "git", "fetch", "--quiet", "https://github.com/ambervdberg/bd-lite.git", "+main:refs/public/main",
+        ])
+        self.assertEqual(run.call_args_list[1].args[0], ["git", "rev-parse", "refs/public/main"])
+        self.assertEqual(run.call_args_list[2].args[0], ["git", "show", "refs/public/main:pyproject.toml"])
 
-    def test_same_release_does_not_rebuild(self):
+    def test_public_main_is_none_when_git_fails(self):
+        ok = subprocess.CompletedProcess([], 0, stdout="abc\n")
+        for effects in (
+            [subprocess.CompletedProcess([], 1)],
+            [subprocess.TimeoutExpired("git", 30)],
+            [OSError("git missing")],
+            [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 1), ok],
+            [subprocess.CompletedProcess([], 0), ok, subprocess.CompletedProcess([], 0, stdout="no version")],
+        ):
+            with self.subTest(effects=effects), mock.patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                self.assertIsNone(wiki_server.public_main(mock.Mock(side_effect=effects)))
+                self.assertIn("public main fetch failed", stdout.getvalue())
+
+    def test_new_public_commit_rebuilds_with_its_release(self):
+        state = wiki_server.BuildState()
+        rebuild = mock.Mock(return_value=True)
+        with mock.patch("sys.stdout", new_callable=io.StringIO):
+            built = wiki_server.check_for_release(state, "/base/", "old", lambda: ("new", "1.0.0"), None, rebuild)
+        self.assertEqual(built, "new")
+        rebuild.assert_called_once_with(state, "/base/", "new", release="1.0.0")
+
+    def test_same_commit_does_not_rebuild(self):
         rebuild = mock.Mock()
         state = wiki_server.BuildState()
         self.assertEqual(
-            wiki_server.check_for_release(state, "/base/", "v0.10.0", lambda: "v0.10.0", rebuild), "v0.10.0",
+            wiki_server.check_for_release(state, "/base/", "abc", lambda: ("abc", "1.0.0"), None, rebuild), "abc",
         )
         rebuild.assert_not_called()
 
-    def test_failed_release_retries_on_next_check(self):
+    def test_failed_build_retries_on_next_check(self):
         state = wiki_server.BuildState()
         rebuild = mock.Mock(side_effect=[False, True])
-        built = wiki_server.check_for_release(state, "/base/", "v0.9.0", lambda: "v0.10.0", rebuild)
-        self.assertEqual(built, "v0.9.0")
-        built = wiki_server.check_for_release(state, "/base/", built, lambda: "v0.10.0", rebuild)
-        self.assertEqual(built, "v0.10.0")
-        self.assertEqual(rebuild.call_args_list, [mock.call(state, "/base/", "v0.10.0")] * 2)
+        source = mock.Mock(return_value=("new", "1.0.0"))
+        with mock.patch("sys.stdout", new_callable=io.StringIO):
+            built = wiki_server.check_for_release(state, "/base/", "old", source, None, rebuild)
+            self.assertEqual(built, "old")
+            built = wiki_server.check_for_release(state, "/base/", built, source, None, rebuild)
+        self.assertEqual(built, "new")
+        self.assertEqual(rebuild.call_args_list, [mock.call(state, "/base/", "new", release="1.0.0")] * 2)
 
-    def test_no_tags_with_nothing_built_sets_failed(self):
+    def test_failed_fetch_keeps_last_site(self):
+        state = wiki_server.BuildState()
+        state.set("ready")
+        rebuild, fallback = mock.Mock(), mock.Mock(return_value="v0.9.0")
+        self.assertEqual(wiki_server.check_for_release(state, "/base/", "abc", lambda: None, fallback, rebuild), "abc")
+        self.assertEqual(state.status, "ready")
+        rebuild.assert_not_called()
+        fallback.assert_not_called()
+
+    def test_failed_fetch_without_a_site_builds_newest_local_tag(self):
+        state = wiki_server.BuildState()
+        rebuild = mock.Mock(return_value=True)
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as stdout:
+            built = wiki_server.check_for_release(state, "/base/", None, lambda: None, lambda: "v0.9.0", rebuild)
+        self.assertEqual(built, "v0.9.0")
+        rebuild.assert_called_once_with(state, "/base/", "v0.9.0")
+        self.assertIn("wiki release v0.9.0", stdout.getvalue())
+
+    def test_failed_fetch_without_site_or_tag_sets_failed(self):
         state = wiki_server.BuildState()
         rebuild = mock.Mock()
-        self.assertIsNone(wiki_server.check_for_release(state, "/base/", None, lambda: None, rebuild))
-        self.assertEqual((state.status, state.reason), ("failed", "No release tag found"))
+        self.assertIsNone(wiki_server.check_for_release(state, "/base/", None, lambda: None, lambda: None, rebuild))
+        self.assertEqual(state.status, "failed")
         rebuild.assert_not_called()
-
-    def test_no_tags_preserves_existing_build_or_ready_state(self):
-        for built in (None, "v0.9.0"):
-            with self.subTest(built=built):
-                state = wiki_server.BuildState()
-                state.set("ready")
-                rebuild = mock.Mock()
-                self.assertEqual(wiki_server.check_for_release(state, "/base/", built, lambda: None, rebuild), built)
-                self.assertEqual(state.status, "ready")
-                rebuild.assert_not_called()
 
     def test_watch_checks_until_stopped_and_remembers_built_tag(self):
         state = wiki_server.BuildState()

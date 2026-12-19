@@ -2,6 +2,22 @@
 
 All notable changes to this project are recorded here, following Keep a Changelog.
 
+## [Unreleased]
+
+## [1.1.0] - 2026-12-19
+
+### Added
+
+- `bd-lite upgrade` upgrades a normal install too, and on Windows it runs from outside the tool folder.
+
+### Changed
+
+- The Wiki team page builds from the tip of public main and not the newest release tag.
+
+### Fixed
+
+- The update check finds a newer build for a local folder or a source without a version.
+
 ## [1.0.0] - 2026-12-18
 
 ### Fixed

@@ -1,37 +1,42 @@
-"""Upgrade an editable uv tool install with a backup and rollback on failure."""
+"""Upgrade a uv tool install: a normal one to the newest release, an editable one to a tag with rollback."""
 
+import json
+import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from datetime import date
 from pathlib import Path
 
-from .. import proc
+from .. import VERSION, proc
 from ..client import console, settings
 from ..client.api import Api, Unreachable
 from ..server.backup import snapshot_from_server
+from . import upgrade_steps
 
 EXTRA_MODULES = {"azure": "azure.storage.blob", "s3": "boto3"}
-UPGRADE_COMMANDS = """To upgrade bd-lite, run:
-  bd-lite stop
-  uv tool upgrade bd-lite
-  bd-lite setup --yes
-"""
+# Shows a console window for the Windows handoff, so the user sees the steps after bd-lite upgrade exits.
+NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 
 
 def add_parser(commands) -> None:
     """Register the upgrade subcommand."""
     parser = commands.add_parser(
-        "upgrade", help="upgrade an editable uv tool install from a git checkout to a release tag",
-        description="Check the editable install, release tag, clean checkout and server health. "
-                    "Make a local backup before stopping the server. "
+        "upgrade", help="upgrade bd-lite: a normal install to the newest release, an editable install to a tag",
+        description="On a normal uv tool install, ask uv whether a newer release exists and stop when none does. "
+                    "Otherwise make a local backup, then run bd-lite stop, uv tool upgrade bd-lite "
+                    "(it keeps the extras) and bd-lite setup --yes and check the new version. "
+                    "On Windows these steps run in a new window after bd-lite upgrade exits, since uv cannot "
+                    "replace files a running bd-lite holds. A failed step is named with its repair command. "
+                    "On an editable install from a git checkout, check the release tag, clean checkout and "
+                    "server health. Make a local backup before stopping the server. "
                     "Install the tag with the current extras and run bd-lite setup --yes. "
                     "Check the version, board and extra imports. "
-                    "On failure, rollback to the old commit and restore the backup if needed. "
-                    "On a normal install it prints the commands bd-lite stop, uv tool upgrade bd-lite "
-                    "and bd-lite setup --yes and exits 1, since uv tool upgrade keeps the extras.")
+                    "On failure, rollback to the old commit and restore the backup if needed.")
     parser.add_argument("tag", nargs="?", default=None,
                         help="release tag to install, for example v1.2.3 (editable install only)")
 
@@ -95,14 +100,81 @@ def _check_health(answer, version, board) -> None:
         raise RuntimeError("server health is missing schema")
 
 
+def requirement_text(requirement: dict) -> str:
+    """The receipt's requirement as uv takes it on the command line, with its extras and source."""
+    extras = requirement.get("extras", [])
+    name = "bd-lite" + (f"[{','.join(extras)}]" if extras else "")
+    if requirement.get("git"):
+        return f"{name} @ git+{requirement['git']}"
+    if requirement.get("url"):
+        return f"{name} @ {requirement['url']}"
+    for key in ("path", "directory"):
+        if requirement.get(key):
+            return f"{name} @ {Path(requirement[key]).as_uri()}"
+    # shortcut: a receipt index is not passed on, add --index when an install from another index shows up.
+    return name + requirement.get("specifier", "")
+
+
+def _tool_python(tool_dir: Path) -> str:
+    return str(tool_dir / "bd-lite" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python"))
+
+
+def newer_version(run, python: str, requirement: dict) -> str | None:
+    """The version uv tool upgrade would install, "" for a newer build that uv shows without a version,
+    or None when the install is already the newest."""
+    folder = requirement.get("directory") or requirement.get("path")
+    if folder and (Path(folder) / "pyproject.toml").is_file():
+        # uv rebuilds a local folder on each dry run, so only the folder's own version tells whether it is newer.
+        with (Path(folder) / "pyproject.toml").open("rb") as source:
+            version = tomllib.load(source)["project"]["version"]
+        return None if version == VERSION else version
+    result = _checked(run, ["uv", "pip", "install", "--dry-run", "--python", python,
+                            "--upgrade-package", "bd-lite", requirement_text(requirement)])
+    found = re.search(r"^ \+ bd-lite(?:==(\S+)| @ )", result.stdout + "\n" + result.stderr, re.MULTILINE)
+    return (found.group(1) or "") if found else None
+
+
+def hand_off(plan: dict, home: Path, *, popen=subprocess.Popen) -> int:
+    """Start the steps from a copy outside the uv tool folder with the base Python, so this process can exit first."""
+    folder = Path(tempfile.mkdtemp(prefix="bd-lite-upgrade-"))
+    script = folder / "upgrade_steps.py"
+    shutil.copyfile(upgrade_steps.__file__, script)
+    (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    popen([getattr(sys, "_base_executable", sys.executable), "-I", str(script), str(folder / "plan.json")],
+          cwd=home, creationflags=NEW_CONSOLE)
+    console.out(f"The upgrade goes on in a new window once this command ends. Log: {folder / 'upgrade.log'}\n")
+    return 0
+
+
+def upgrade_normal(tool_dir: Path, tool: dict, requirement: dict, *, run, health, backup, home: Path,
+                   platform: str = sys.platform, popen=subprocess.Popen) -> int:
+    """Check for a newer release, back up, then stop, upgrade, set up and check, outside the tool folder on Windows."""
+    newest = newer_version(run, _tool_python(tool_dir), requirement)
+    if newest is None:
+        console.out(f"bd-lite {VERSION} is the newest version, nothing to do\n")
+        return 0
+    if health() is not None:
+        console.out(f"Backup: {backup()}\n")
+    else:
+        console.out("The server is not running, so no backup was made\n")
+    plan = {"entries": {item["name"]: item["install-path"] for item in tool["entrypoints"]},
+            "requirement": requirement_text(requirement), "version": newest, "old": VERSION, "tool_folder": str(tool_dir / "bd-lite")}
+    if platform == "win32":
+        return hand_off(plan, home, popen=popen)
+    return upgrade_steps.run_steps(plan, run=lambda args: run(args, cwd=home), out=lambda text: console.out(text + "\n"))
+
+
 def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
     """Check, back up, install and verify a release, rolling back after any stopped-server failure."""
     try:
         tool_dir, tool = read_receipt(run)
         requirement = _requirement(tool)
         if not requirement.get("editable"):
-            console.out(UPGRADE_COMMANDS)
-            return 1
+            if tag is not None:
+                console.err("bd-lite upgrade: a tag works only on an editable install. "
+                            "Run bd-lite upgrade without a tag for the newest release\n")
+                return 2
+            return upgrade_normal(tool_dir, tool, requirement, run=run, health=health, backup=backup, home=home)
         if tag is None:
             console.err("bd-lite upgrade: a release tag is required on an editable install, "
                         "for example bd-lite upgrade v1.2.3\n")
@@ -116,7 +188,7 @@ def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
         install = ["uv", "tool", "install", "--force", "--editable", editable]
         entries = {item["name"]: item["install-path"] for item in tool["entrypoints"]}
         admin, bd, server = (entries[name] for name in ("bd-lite", "bd", "bd-lite-server"))
-        python = str(tool_dir / "bd-lite" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python"))
+        python = _tool_python(tool_dir)
         _checked(run, [*git, "fetch", "--tags", "origin"])
         _checked(run, [*git, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"])
         dirty = _checked(run, [*git, "status", "--porcelain"]).stdout

@@ -1,4 +1,4 @@
-"""Build the wiki from the newest release tag and serve it under /site/ on 127.0.0.1."""
+"""Build the wiki from the tip of main on the public repo and serve it under /site/ on 127.0.0.1."""
 
 import argparse
 import io
@@ -19,6 +19,10 @@ WIKI = Path(__file__).resolve().parent.parent / "wiki"
 REPO = WIKI.parent
 DIST = WIKI / "dist"
 NEXT = WIKI / "dist.new"
+# On the same filesystem as NEXT, since Astro renames files from the export into the output and /tmp can be another device.
+EXPORT = WIKI / ".export-tmp"
+PUBLIC_URL = "https://github.com/ambervdberg/bd-lite.git"
+PUBLIC_REF = "refs/public/main"
 PREFIX = "/site/"
 NEEDS_NODE = "The wiki needs Node and npm to build"
 FAILED = "The wiki build failed, see wiki/dist.log"
@@ -76,6 +80,33 @@ def latest_tag(run=subprocess.run) -> str | None:
     if result.returncode:
         return None
     return next((tag for tag in result.stdout.splitlines() if re.fullmatch(r"v\d+\.\d+\.\d+", tag)), None)
+
+
+def git_kwargs() -> dict:
+    return {
+        "cwd": REPO,
+        "timeout": 30,
+        "stdin": subprocess.DEVNULL,
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    }
+
+
+def public_main(run=subprocess.run) -> tuple[str, str] | None:
+    """Fetch public main into its own ref and return its commit and release version. None when the fetch or a read fails."""
+    try:
+        fetched = run(["git", "fetch", "--quiet", PUBLIC_URL, f"+main:{PUBLIC_REF}"], **git_kwargs())
+        if fetched.returncode:
+            raise OSError("fetch failed")
+        commit = run(["git", "rev-parse", PUBLIC_REF], **git_kwargs(), capture_output=True, text=True)
+        project = run(["git", "show", f"{PUBLIC_REF}:pyproject.toml"], **git_kwargs(), capture_output=True, text=True)
+    except (OSError, subprocess.TimeoutExpired):
+        print("public main fetch failed", flush=True)
+        return None
+    version = re.search(r'^version = "([^"]+)"', project.stdout, re.M)
+    if commit.returncode or project.returncode or not version:
+        print("public main fetch failed", flush=True)
+        return None
+    return commit.stdout.strip(), version.group(1)
 
 
 def export_release(tag: str, dest: Path, run=subprocess.run) -> Path:
@@ -148,17 +179,20 @@ class BuildState:
             self.status, self.reason = status, reason
 
 
-def rebuild(state: BuildState, base: str, tag: str, build=build_site, export=export_release) -> bool:
+def rebuild(
+    state: BuildState, base: str, tag: str, build=build_site, export=export_release, release: str | None = None,
+) -> bool:
     """Build into NEXT and swap it over DIST. A failed build leaves DIST as it was."""
     state.set("building")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    EXPORT.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=EXPORT, ignore_cleanup_errors=True) as tmp:
         try:
             wiki = export(tag, Path(tmp))
         except (OSError, tarfile.TarError, subprocess.SubprocessError) as error:
             ok, reason = False, FAILED
             print(error, flush=True)
         else:
-            ok, reason = build(wiki, base, NEXT, release=tag.removeprefix("v"))
+            ok, reason = build(wiki, base, NEXT, release=release or tag.removeprefix("v"))
     if ok:
         try:
             with state.lock:
@@ -171,21 +205,29 @@ def rebuild(state: BuildState, base: str, tag: str, build=build_site, export=exp
     return ok
 
 
-def check_for_release(state: BuildState, base: str, built_tag: str | None, latest=latest_tag, rebuild_site=rebuild) -> str | None:
-    """Remember successful releases so failed builds are retried on the next check."""
-    tag = latest()
-    if tag is None:
-        if built_tag is None and state.status != "ready":
-            state.set("failed", "No release tag found")
-        return built_tag
-    if tag == built_tag:
-        return built_tag
-    print(f"wiki release {tag}", flush=True)
-    return tag if rebuild_site(state, base, tag) else built_tag
+def check_for_release(
+    state: BuildState, base: str, built: str | None, source=public_main, fallback_tag=latest_tag, rebuild_site=rebuild,
+) -> str | None:
+    """Return the built commit. A failed build is retried on the next check, a failed fetch keeps the last site."""
+    found = source()
+    if found is None:
+        # Only the first build falls back to a tag, so a fetch outage never replaces public content with an older release.
+        tag = fallback_tag() if built is None and state.status != "ready" else None
+        if tag is None:
+            if built is None and state.status != "ready":
+                state.set("failed", "No public main or release tag found")
+            return built
+        print(f"wiki release {tag}", flush=True)
+        return tag if rebuild_site(state, base, tag) else built
+    ref, release = found
+    if ref == built:
+        return built
+    print(f"wiki public main {ref[:12]}", flush=True)
+    return ref if rebuild_site(state, base, ref, release=release) else built
 
 
 def watch(state: BuildState, base: str, interval=600, stop=None) -> None:
-    """Check periodically so a newly tagged release reaches an already running dashboard."""
+    """Check periodically so a new public main commit reaches an already running dashboard."""
     stop = stop or threading.Event()
     built = None
     while not stop.is_set():

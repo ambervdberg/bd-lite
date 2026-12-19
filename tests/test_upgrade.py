@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +29,7 @@ class FakeRun:
         self.commit = "old-commit"
         self.setup_out = "setup complete\nwarning: keep this warning\n"
         self.setup_err = "warning: another warning\n"
+        self.dry_run = "Would install 1 package\n - bd-lite==0.1.22\n + bd-lite==0.1.23\n"
 
     def __call__(self, args, cwd=None):
         self.calls.append((args, cwd))
@@ -51,6 +53,10 @@ class FakeRun:
                 "rev-parse", "--verify", "--quiet", "refs/tags/v0.1.23^{commit}"
             ]:
                 raise AssertionError(args)
+        elif args[:4] == ["uv", "pip", "install", "--dry-run"]:
+            return subprocess.CompletedProcess(args, 0, "", self.dry_run)
+        elif args == ["uv", "tool", "upgrade", "bd-lite"]:
+            pass
         elif args[:4] == ["uv", "tool", "install", "--force"]:
             assert args[4] == "--editable"
         elif args == [self.entries["bd-lite"], "setup", "--yes"]:
@@ -100,7 +106,7 @@ def install(tmp_path):
     home.mkdir()
     return SimpleNamespace(checkout=checkout, tool_dir=tool_dir, receipt=receipt, entries=entries,
                            write_receipt=write_receipt, runner=runner, old=old, new=new, health=health,
-                           backup=backup, home=home, sleep=mock.Mock())
+                           backup=backup, home=home, sleep=mock.Mock(), tmp=tmp_path)
 
 
 def perform(install, tag="v0.1.23"):
@@ -142,20 +148,112 @@ def test_refuse_unsupported_install(install, capsys, reason):
     install.backup.assert_not_called()
 
 
-@pytest.mark.parametrize("tag", ["v0.1.23", None])
-def test_normal_install_prints_upgrade_commands(install, capsys, tag):
+def test_normal_install_refuses_a_tag(install, capsys):
     install.write_receipt(editable=False)
-    assert perform(install, tag) == 1
-    output = capsys.readouterr()
-    assert output.out == """To upgrade bd-lite, run:
-  bd-lite stop
-  uv tool upgrade bd-lite
-  bd-lite setup --yes
-"""
-    assert output.err == ""
+    assert perform(install, "v0.1.23") == 2
+    assert "only on an editable install" in capsys.readouterr().err
     assert commands(install) == [["uv", "tool", "dir"]]
-    install.health.assert_not_called()
+
+
+def normal(install):
+    install.write_receipt(editable=False)
+    with mock.patch.object(upgrade, "VERSION", "0.1.22"), mock.patch.object(sys, "platform", "linux"):
+        return perform(install, None)
+
+
+def test_normal_install_without_newer_version_keeps_server(install, capsys):
+    install.runner.dry_run = "Checked 1 package\nWould make no changes\n"
+    assert normal(install) == 0
+    assert "bd-lite 0.1.22 is the newest version, nothing to do" in capsys.readouterr().out
+    assert commands(install)[1][:6] == ["uv", "pip", "install", "--dry-run", "--python",
+                                        str(install.tool_dir / "bd-lite" / "bin" / "python")]
+    assert commands(install)[1][-1] == "bd-lite[azure]"
+    assert len(commands(install)) == 2
     install.backup.assert_not_called()
+
+
+def test_normal_install_upgrades_in_order_and_reports(install, capsys):
+    assert normal(install) == 0
+    out = capsys.readouterr().out
+    admin = install.entries["bd-lite"]
+    assert commands(install)[2:] == [[admin, "stop"], ["uv", "tool", "upgrade", "bd-lite"],
+                                     [admin, "setup", "--yes"], [install.entries["bd"], "version"]]
+    assert {cwd for args, cwd in install.runner.calls[2:]} == {install.home}
+    assert f"Backup: {install.tmp / 'backup'}" in out
+    assert "Upgraded bd-lite 0.1.22 to 0.1.23" in out
+
+
+def test_normal_install_upgrades_a_local_build_shown_without_version(install, capsys):
+    install.runner.dry_run = " - bd-lite==0.1.22 (from file:///src)\n + bd-lite @ file:///src\n"
+    assert normal(install) == 0
+    assert ["uv", "tool", "upgrade", "bd-lite"] in commands(install)
+    assert "Upgraded bd-lite 0.1.22 to bd-lite 0.1.23" in capsys.readouterr().out
+
+
+def test_normal_install_without_server_skips_backup(install, capsys):
+    install.health.side_effect = lambda: None
+    assert normal(install) == 0
+    assert "no backup was made" in capsys.readouterr().out
+    install.backup.assert_not_called()
+
+
+@pytest.mark.parametrize("failing", ["check", "backup"])
+def test_normal_install_failure_before_stop_changes_nothing(install, capsys, failing):
+    if failing == "check":
+        install.runner.failures[("uv", "pip", "install", "--dry-run", "--python",
+                                 str(install.tool_dir / "bd-lite" / "bin" / "python"), "--upgrade-package",
+                                 "bd-lite", "bd-lite[azure]")] = (2, "no network")
+    else:
+        install.backup.side_effect = RuntimeError("backup refused")
+    assert normal(install) == 1
+    assert ("no network" if failing == "check" else "backup refused") in capsys.readouterr().err
+    assert stop(install) not in commands(install)
+
+
+def test_windows_hands_off_to_base_python_outside_tool_folder(install, capsys):
+    popen = mock.Mock()
+    install.write_receipt(editable=False)
+    tool, requirement = upgrade.read_receipt(install.runner)[1], {"name": "bd-lite", "extras": ["azure"]}
+    with mock.patch.object(upgrade, "VERSION", "0.1.22"), \
+            mock.patch.object(sys, "_base_executable", "C:/uv/python/python.exe", create=True):
+        assert upgrade.upgrade_normal(install.tool_dir, tool, requirement, run=install.runner,
+                                      health=install.health, backup=install.backup, home=install.home,
+                                      platform="win32", popen=popen) == 0
+    args = popen.call_args.args[0]
+    assert args[:2] == ["C:/uv/python/python.exe", "-I"]
+    assert popen.call_args.kwargs["cwd"] == install.home
+    script, plan_file = Path(args[2]), Path(args[3])
+    assert script.read_text(encoding="utf-8") == Path(upgrade.upgrade_steps.__file__).read_text(encoding="utf-8")
+    plan = json.loads(plan_file.read_text(encoding="utf-8"))
+    assert plan == {"entries": install.entries, "requirement": "bd-lite[azure]", "version": "0.1.23",
+                    "old": "0.1.22", "tool_folder": str(install.tool_dir / "bd-lite")}
+    assert stop(install) not in commands(install)
+    assert "new window" in capsys.readouterr().out
+    shutil.rmtree(script.parent)
+
+
+@pytest.mark.parametrize("folder_version, newest", [("0.1.22", None), ("0.1.23", "0.1.23")])
+def test_folder_source_compares_its_own_version_without_uv(tmp_path, folder_version, newest):
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{folder_version}"\n', encoding="utf-8")
+    run = mock.Mock(side_effect=AssertionError("uv must not run"))
+    with mock.patch.object(upgrade, "VERSION", "0.1.22"):
+        assert upgrade.newer_version(run, "python", {"name": "bd-lite", "directory": str(tmp_path)}) == newest
+
+
+@pytest.mark.parametrize("requirement, text", [
+    ({"name": "bd-lite"}, "bd-lite"),
+    ({"name": "bd-lite", "extras": ["azure", "s3"], "specifier": ">=0.7"}, "bd-lite[azure,s3]>=0.7"),
+    ({"name": "bd-lite", "git": "https://example.test/bd-lite?rev=main"},
+     "bd-lite @ git+https://example.test/bd-lite?rev=main"),
+    ({"name": "bd-lite", "url": "https://example.test/bd_lite.whl"}, "bd-lite @ https://example.test/bd_lite.whl"),
+])
+def test_requirement_text_keeps_extras_and_source(requirement, text):
+    assert upgrade.requirement_text(requirement) == text
+
+
+def test_requirement_text_turns_a_path_into_a_file_url(tmp_path):
+    assert upgrade.requirement_text({"name": "bd-lite", "directory": str(tmp_path)}) == \
+        f"bd-lite @ {tmp_path.as_uri()}"
 
 
 def test_editable_install_requires_tag(install, capsys):

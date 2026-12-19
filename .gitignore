@@ -11,3 +11,4 @@ wiki/dist/
 wiki/dist.new/
 wiki/dist.log
 wiki/.astro/
+wiki/.export-tmp/
