@@ -207,7 +207,7 @@ Branches start from `develop` and are named `feat/`, `fix/`, `chore/` or `docs/`
 
 [Section titled “Wiki”](#wiki)
 
-The dashboard serves the wiki built from the newest `v*` release tag and shows `Latest release: x.y.z` at the top of the sidebar. A docs change appears only after the next release is tagged. The server checks for a new tag every 10 minutes.
+The dashboard serves the wiki built from the tip of `main` on the public repo and shows `Latest release: x.y.z` at the top of the sidebar, read from `pyproject.toml` on that commit. A docs change appears once it is on public main. The server checks for a new commit every 10 minutes. When the fetch fails it keeps the last site, and with no site yet it builds the newest local release tag.
 
 The wiki is an Astro Starlight site in `wiki/`, with its pages in `wiki/src/content/docs` and its sidebar in `wiki/sidebar.json`. Use the Node version selected by `.nvmrc` (`nvm use` if you use nvm). From the repo root, install, build and preview:
 
@@ -1365,12 +1365,18 @@ The two `startup` commands change only the startup setting. See [Board](../../ho
 [Section titled “Upgrade”](#upgrade)
 
 ```bash
+bd-lite upgrade
+```
+
+It asks uv whether a newer release exists. With none, it says so and leaves the server running. Otherwise it makes a local backup and runs these steps, which you can also run by hand:
+
+```bash
 bd-lite stop
 uv tool upgrade bd-lite
 bd-lite setup --yes
 ```
 
-Stop first. Windows cannot replace the tool’s files while its server runs. The setup at the end installs the new service files and starts the server.
+It then checks that `bd version` shows the new version. On Windows the steps run in a new window after `bd-lite upgrade` ends, since Windows cannot replace the tool’s files while bd-lite runs from them. That window waits until no bd-lite program holds the files and keeps a log. When a step fails, it names the step and the command that repairs it.
 
 `uv tool upgrade` keeps the extras of your install. To add an extra later, run `uv tool install --reinstall 'bd-lite[azure,s3]'` with your extras between stop and setup. Setup warns when `backup.env` names a target whose extra is missing. See [Backup](../backup/).
 
@@ -1378,7 +1384,7 @@ Stop first. Windows cannot replace the tool’s files while its server runs. The
 
 [Section titled “Upgrade a checkout install”](#upgrade-a-checkout-install)
 
-`bd-lite upgrade <tag>` is for an editable install from a git checkout, made with `uv tool install --editable '<checkout>'`. On a normal install it prints the three commands above and exits 1.
+`bd-lite upgrade <tag>` is for an editable install from a git checkout, made with `uv tool install --editable '<checkout>'`. On a normal install a tag is refused.
 
 ```bash
 bd-lite upgrade v1.2.3
@@ -2781,6 +2787,10 @@ Error: attachment "notes.md" already exists on demo-shop-sza: rename the file be
 [![A board item with an image and a Markdown file attached](../../images/item-attachments-wide-dark.png)](../../images/item-attachments-wide-dark.png)
 
 A sample item with an image and a Markdown file attached.
+
+[![An item page with description, acceptance criteria, attachments, comments, a parent and a linked item](../../images/item-full-wide-light.png)](../../images/item-full-wide-light.png) [![An item page with description, acceptance criteria, attachments, comments, a parent and a linked item](../../images/item-full-wide-dark.png)](../../images/item-full-wide-dark.png)
+
+A sample item while an agent works on it, with comments, a parent and an item that waits on it.
 
 The other attachment commands:
 

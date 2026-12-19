@@ -160,6 +160,12 @@ Error: attachment "notes.md" already exists on demo-shop-sza: rename the file be
 <figcaption>A sample item with an image and a Markdown file attached.</figcaption>
 </figure>
 
+<figure class="board-figure">
+<a href="../../images/item-full-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><img src="../../images/item-full-wide-light.png" alt="An item page with description, acceptance criteria, attachments, comments, a parent and a linked item" loading="lazy" /></a>
+<a href="../../images/item-full-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><img src="../../images/item-full-wide-dark.png" alt="An item page with description, acceptance criteria, attachments, comments, a parent and a linked item" loading="lazy" /></a>
+<figcaption>A sample item while an agent works on it, with comments, a parent and an item that waits on it.</figcaption>
+</figure>
+
 The other attachment commands:
 
 - `bd show <id>` and `bd attachment list <id>` list the files of an item.
