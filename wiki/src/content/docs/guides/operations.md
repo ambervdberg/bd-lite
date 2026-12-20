@@ -179,24 +179,27 @@ uv tool upgrade bd-lite
 bd-lite setup --yes
 ```
 
-It then checks that `bd version` shows the new version. On Windows the steps run in a new window after `bd-lite upgrade` ends, since Windows cannot replace the tool's files while bd-lite runs from them. That window waits until no bd-lite program holds the files and keeps a log. When a step fails, it names the step and the command that repairs it.
+It then checks that `bd version` shows the new version. On Windows the steps run in a new window after `bd-lite upgrade` ends, since Windows cannot replace the tool's files while bd-lite runs from them. That window waits until no bd-lite program holds the files and keeps a log. When a step fails, it names the step and the command that repairs it. A failed step after the stop runs `bd-lite start`, so the old version comes back.
+
+When a newer version is out, the board header shows it, and its popover has an Upgrade button that runs `bd-lite upgrade` on the server machine. The upgrade runs as its own process, so it keeps going while the server stops, and writes `upgrade.log` in the server logs folder. The board waits for the server and reloads on the new version. When the upgrade fails, the popover shows the end of that log. The button refuses an editable install, which needs a tag.
 
 `uv tool upgrade` keeps the extras of your install. To add an extra later, run `uv tool install --reinstall 'bd-lite[azure,s3]'` with your extras between stop and setup. Setup warns when `backup.env` names a target whose extra is missing. See [Backup](../backup/).
 
 ### Upgrade a checkout install
 
-`bd-lite upgrade <tag>` is for an editable install from a git checkout, made with `uv tool install --editable '<checkout>'`. On a normal install a tag is refused.
+`bd-lite upgrade <tag-or-branch>` takes a release tag or a branch on origin for an editable install from a git checkout, made with `uv tool install --editable '<checkout>'`. A normal install refuses either argument.
 
 ```bash
 bd-lite upgrade v1.2.3
+bd-lite upgrade develop
 ```
 
-The tag is required. The command works in this order:
+A tag or branch is required. A branch installs the newest commit of `origin/<branch>` with the checkout detached. The install then reports a dev version such as `1.1.0+g1a2b3c4`. The command works in this order:
 
-1. It checks the tag, that the checkout has no local changes and that the server answers.
+1. It checks the tag or branch, that the checkout has no local changes and that the server answers.
 2. It makes a local backup and stops the server.
-3. It checks out the tag, reinstalls with the same extras and runs `bd-lite setup --yes`.
-4. It checks the server health, the board state, `bd version` and the extras.
+3. It checks out the target commit detached, reinstalls with the same extras and runs `bd-lite setup --yes`.
+4. It checks the server health and `bd version` against the version the checkout reports. It also checks the board state and the extras.
 
 When a step after the stop fails, it goes back to the old commit, restores the backup if the database schema changed and exits 1. It then prints `Rollback succeeded, bd-lite is back at <version>`, or `Rollback failed` with the advice to check `bd-lite status`.
 

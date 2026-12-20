@@ -11,6 +11,7 @@ from bd_lite.server.api import ADMIN_WRITES, GET_ROUTES, REPO_READS, REPO_WRITES
 
 DOC = ROOT / "wiki" / "src" / "content" / "docs" / "reference" / "http-api.md"
 HAND_WIRED = {
+    ("POST", "/api/admin/upgrade"): ("internal", "Body ignored. Starts bd-lite upgrade on the server. Refuses an editable install, a running upgrade or an active tracker switch with 409.", "JSON with `started` true and the absolute `log` path."),
     ("GET", "/board/login"): ("internal", "Query: `token`, optional `repo`.", "No JSON. A valid login returns 303 to `/board`, keeping `repo`, and sets the board cookie when a token is configured. A wrong token returns 401 HTML. Board off returns 404 HTML."),
     ("GET", "/api/r/<repo>/attachment"): ("stable", "Query: `id`, `name`.", "The raw file, not JSON. PDF uses attachment disposition, other types use inline. Markdown is served as plain UTF-8 text. Responses set nosniff and a restrictive Content-Security-Policy."),
     ("GET", "/api/r/<repo>/export"): ("stable", "Optional `all=true` includes ephemeral issues and memories.", "Plain UTF-8 JSONL. Issue records use the export shape. Memory records have `_type` equal to `memory`, `key`, `value`. No enclosing JSON array."),
@@ -20,6 +21,7 @@ HAND_WIRED = {
 # Each entry gives stability, input and output in that order.
 ROUTE_DOCS = {
     **HAND_WIRED,
+    ("GET", "/api/upgrade"): ("internal", "No query parameters.", "JSON with boolean `running`, the server `version` and `log` containing the last 20 upgrade log lines or an empty string."),
     ("GET", "/api/health"): ("stable", "No query parameters.", 'JSON with `ok`, `board`, `board_startup`, `writable`, `schema`, `version`, `home`, `backup`. `backup` is null or the saved backup status with `ok`, `day`, `at`, `error`. Without a valid token when one is configured, answers only `{"ok": true, "auth": "token"}`.'),
     ("GET", "/api/repos"): ("stable", "No query parameters.", 'Array of `{"name": "repo", "prefix": "task"}`.'),
     ("GET", "/api/changes"): ("internal", "Query: `since` defaults to 0, optional `repo`, `include_ephemeral` defaults to false.", 'JSON with `seq` and `issues`. Each issue uses the list shape plus `repo`. Returns the current snapshot of each changed issue after `since`, ordered by its last event. Ephemeral issues stay out unless requested. `seq` is the greater of the journal maximum and `since`.'),

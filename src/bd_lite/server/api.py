@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from .. import VERSION
-from . import attachments, auth, backup, board, events, jsonl, paths, reads, rules, schema, update_check, writes
+from . import attachments, auth, backup, board, board_upgrade, events, jsonl, paths, reads, rules, schema, update_check, writes
 from .db import Db
 from .errors import BdError, InBeadsMode, ReadOnly
 
@@ -480,10 +480,14 @@ def _get_stream(api: "Api", q: dict) -> Response:
     return Response(200, b"", "text/event-stream", stream=api.db.notifier.open(api.db))
 
 
+def _get_upgrade(api: "Api", q: dict) -> Response:
+    return json_response(board_upgrade.state())
+
+
 GET_ROUTES: dict[str, Callable[["Api", dict], Response]] = {
     "/api/health": _get_health, "/api/repos": _get_repos, "/api/changes": _get_changes,
     "/board": _get_board, "/api/settings": _get_settings, "/api/modes": _get_modes,
-    "/api/stream": _get_stream,
+    "/api/stream": _get_stream, "/api/upgrade": _get_upgrade,
 }
 
 
@@ -648,6 +652,11 @@ class Api:
     def _post(self, path: str, body: bytes) -> Response:
         if path == "/api/admin/backup":
             return self._backup(body)
+        if path == "/api/admin/upgrade":
+            with self.db.read() as conn:
+                if writes.get_setting(conn, writes.TRACKER_SWITCH):
+                    raise BdError("a switch to tracker is in progress", status=409)
+            return json_response(board_upgrade.start())
         if path.startswith("/api/admin/"):
             action = path.removeprefix("/api/admin/")
             admin = ADMIN_WRITES.get(action)

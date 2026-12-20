@@ -29,7 +29,12 @@ button[aria-busy="true"]{cursor:progress}
 #new-version-note p{margin:0}
 .vn-head{font-weight:var(--weight-strong)}
 .vn-sub{margin-top:var(--space-1)!important;color:var(--muted);font-size:var(--text-s)}
-.vn-cmd{margin-top:var(--space-3)!important}
+#upgrade{margin-top:var(--space-3);width:100%}
+.version-link.busy .dot{animation:vn-pulse 1.2s ease-in-out infinite}
+@keyframes vn-pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion: reduce){.version-link.busy .dot{animation:none}}
+.vn-fail{margin-top:var(--space-2)!important;color:var(--warn-text);font-size:var(--text-s);overflow-wrap:anywhere}
+.vn-log{font-family:var(--font-mono);font-size:var(--text-xs);max-height:12em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--chip-quiet);padding:var(--space-2);border-radius:var(--radius-s);margin:var(--space-2) 0 0}
 #filters{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1;min-width:0}
 #f-text,#f-label{width:150px}
 #needs-you{white-space:nowrap}
@@ -38,7 +43,6 @@ button[aria-busy="true"]{cursor:progress}
 #needs-you-count{font-family:var(--font);font-variant-numeric:tabular-nums}
 [id^="count-"],[id^="nav-"]{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 .note{margin:var(--space-3) var(--space-5) 0;padding:var(--space-3) var(--space-4);border:1px solid color-mix(in oklab,currentColor 25%,transparent);border-radius:var(--radius-m);font-size:var(--text-s);font-weight:var(--weight-strong);overflow-wrap:anywhere}
-#new-version-note code{display:inline-block;padding:var(--space-1) var(--space-2);border-radius:var(--radius-s);background:var(--chip-quiet);font:var(--weight-strong) var(--text-s)/1.4 var(--font-mono);white-space:nowrap;user-select:all}
 .empty-state{background:var(--surface-sunk);border:1px dashed var(--line-strong);color:var(--muted);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 body.no-match .cards:empty::before{display:none}
 .warn{background:var(--warn-soft);color:var(--warn-text)}

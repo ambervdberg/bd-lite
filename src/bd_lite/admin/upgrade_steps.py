@@ -68,6 +68,10 @@ def run_steps(plan: dict, *, run=_run, wait=None, out=print) -> int:
         out(f"Step {name} failed: {detail}\nRepair: {repair}")
         return None
 
+    def failed() -> int:
+        step("start", [admin, "start"], "bd-lite start")
+        return 1
+
     if not step("stop", [admin, "stop"], "nothing changed. Run bd-lite start if the tracker is down, "
                                          "then bd-lite upgrade again"):
         return 1
@@ -78,18 +82,18 @@ def run_steps(plan: dict, *, run=_run, wait=None, out=print) -> int:
             out("Step wait failed: these files are still in use:\n  " + "\n  ".join(held)
                 + "\nRepair: close the programs that run bd or bd-lite, then run uv tool upgrade bd-lite "
                   "and bd-lite setup --yes")
-            return 1
+            return failed()
     if not step("upgrade", ["uv", "tool", "upgrade", "bd-lite"], f"{reinstall}, then bd-lite setup --yes"):
-        return 1
+        return failed()
     if not step("setup", [admin, "setup", "--yes"], "bd-lite setup --yes"):
-        return 1
+        return failed()
     version = step("version", [bd, "version"], f"{reinstall}, then bd-lite setup --yes")
     if version is None:
-        return 1
+        return failed()
     if plan["version"] and plan["version"] not in version.stdout:
         out(f"Step version failed: expected {plan['version']}, got {version.stdout.strip()!r}\n"
             f"Repair: {reinstall}, then bd-lite setup --yes")
-        return 1
+        return failed()
     out(f"Upgraded bd-lite {plan['old']} to {plan['version'] or version.stdout.strip()}")
     return 0
 
@@ -100,7 +104,8 @@ def main(argv=None, pause=input) -> int:
     parser.add_argument("plan", help="JSON file written by bd-lite upgrade")
     args = parser.parse_args(argv)
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
-    log = Path(args.plan).with_name("upgrade.log").open("a", encoding="utf-8")
+    log_path = Path(plan.get("log") or Path(args.plan).with_name("upgrade.log"))
+    log = log_path.open("a", encoding="utf-8")
 
     def out(text):
         print(text, flush=True)

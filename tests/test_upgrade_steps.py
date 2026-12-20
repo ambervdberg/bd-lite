@@ -54,7 +54,8 @@ def test_failed_step_is_named_with_repair_and_stops(name, repair):
     code, text = steps(run)
     assert code == 1
     assert f"Step {name} failed: it broke\nRepair: {repair}" in text
-    assert run.calls == list(STEPS.values())[:list(STEPS).index(name) + 1]
+    expected = list(STEPS.values())[:list(STEPS).index(name) + 1]
+    assert run.calls == expected + ([[ENTRIES["bd-lite"], "start"]] if name != "stop" else [])
 
 
 def test_missing_program_counts_as_failed_step():
@@ -64,10 +65,12 @@ def test_missing_program_counts_as_failed_step():
 
 
 def test_wrong_version_after_upgrade_fails():
-    code, text = steps(FakeRun(version="bd-lite 0.7.1\n"))
+    run = FakeRun(version="bd-lite 0.7.1\n")
+    code, text = steps(run)
     assert code == 1
     assert "Step version failed: expected 0.8.0, got 'bd-lite 0.7.1'" in text
     assert f"Repair: {REINSTALL}" in text
+    assert run.calls[-1] == [ENTRIES["bd-lite"], "start"]
 
 
 def test_held_files_stop_before_uv_runs():
@@ -76,7 +79,23 @@ def test_held_files_stop_before_uv_runs():
     assert code == 1
     assert "Step wait failed" in text and "/tools/bd-lite/Scripts/python.exe" in text
     assert "Repair: close the programs that run bd or bd-lite" in text
-    assert run.calls == [STEPS["stop"]]
+    assert run.calls == [STEPS["stop"], [ENTRIES["bd-lite"], "start"]]
+
+
+def test_failed_recovery_start_keeps_original_failure():
+    run = FakeRun(fail=STEPS["upgrade"])
+
+    def fail_start(args):
+        if args == [ENTRIES["bd-lite"], "start"]:
+            run.calls.append(args)
+            raise OSError("start broke")
+        return run(args)
+
+    code, text = steps(fail_start)
+    assert code == 1
+    assert "Step upgrade failed: it broke" in text
+    assert text.count("Step start failed: start broke\nRepair: bd-lite start") == 1
+    assert run.calls == [STEPS["stop"], STEPS["upgrade"], [ENTRIES["bd-lite"], "start"]]
 
 
 def held_opener(held):
@@ -125,16 +144,24 @@ def test_locked_files_are_programs_and_libraries_plus_entry_points(tmp_path):
     assert found[-1] == Path("C:/bin/bd.exe")
 
 
-def test_main_reads_plan_logs_and_pauses(tmp_path, monkeypatch):
+@pytest.mark.parametrize("custom_log", [False, True])
+def test_main_reads_plan_logs_and_pauses(tmp_path, monkeypatch, custom_log):
     plan_file = tmp_path / "plan.json"
-    plan_file.write_text(json.dumps({**PLAN, "tool_folder": str(tmp_path / "tool")}), encoding="utf-8")
+    plan = {**PLAN, "tool_folder": str(tmp_path / "tool")}
+    log_path = tmp_path / ("board-upgrade.log" if custom_log else "upgrade.log")
+    if custom_log:
+        plan["log"] = str(log_path)
+    log_path.write_text("earlier output\n", encoding="utf-8")
+    plan_file.write_text(json.dumps(plan), encoding="utf-8")
     run = FakeRun()
     monkeypatch.setattr(upgrade_steps, "_run", run)
     monkeypatch.setattr(upgrade_steps, "files_in_use", lambda paths, opener=open: [])
     pauses = []
     assert upgrade_steps.main([str(plan_file)], pause=pauses.append) == 0
     assert pauses == ["Press Enter to close this window."]
-    log = (tmp_path / "upgrade.log").read_text(encoding="utf-8")
+    log = log_path.read_text(encoding="utf-8")
+    assert log.startswith("earlier output\n")
+    assert f"Log: {log_path}" in log
     assert "stop: /bin/bd-lite stop" in log and "Upgraded bd-lite 0.7.1 to 0.8.0" in log
     assert run.calls == list(STEPS.values())
 

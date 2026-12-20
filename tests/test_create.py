@@ -1,7 +1,12 @@
 import json
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from helpers import DbCase
 
+from bd_lite.client import commands
+from bd_lite.client.argv import Call
 from bd_lite.server import events, issue_json, writes
 from bd_lite.server.errors import BdError, NotFound
 
@@ -112,3 +117,73 @@ class CreateTest(DbCase):
         self.assertEqual(self.read(lambda c: writes.get_setting(c, "board_actor")), "the user")
         with self.assertRaises(BdError):
             self.db.write(lambda c: writes.add_repo(c, "a/b", "x"))
+
+
+class AcceptanceWarningTest(unittest.TestCase):
+    warning = "Warning: the description holds an Acceptance heading but no --acceptance was given. Pass --acceptance so the item has acceptance criteria.\n"
+
+    def setUp(self):
+        self.ctx = MagicMock(spec=commands.Context)
+        self.ctx.api = MagicMock()
+        self.ctx.root = Path(".")
+        self.ctx.actor.return_value = "Codex"
+        self.item = {"id": "gx-abc", "title": "Task", "priority": 2, "status": "open"}
+        owner = patch.object(commands.repo_lookup, "git_config", return_value="codex@example.com")
+        owner.start()
+        self.addCleanup(owner.stop)
+
+    def run_command(self, command, flags, json=False):
+        self.ctx.api.post.reset_mock()
+        self.ctx.api.post.return_value = [self.item] if command == "create" else {"updated": [self.item]}
+        call = Call(command, ["Task" if command == "create" else "gx-abc"], flags, json=json)
+        outcome = getattr(commands, f"cmd_{command}")(call, self.ctx)
+        self.assertEqual(outcome.code, 0)
+        self.ctx.api.post.assert_called_once()
+        self.assertTrue(outcome.stdout)
+        return outcome
+
+    def test_warns_in_every_output_mode_and_keeps_writing(self):
+        for command, modes in (("create", ({}, {"silent": True}, {"json": True})),
+                               ("update", ({}, {"json": True}))):
+            for mode in modes:
+                with self.subTest(command=command, mode=mode):
+                    flags = {"description": "Body\n## Acceptance\nMust work"}
+                    flags.update({key: value for key, value in mode.items() if key != "json"})
+                    outcome = self.run_command(command, flags, json=mode.get("json", False))
+                    self.assertEqual(outcome.stderr, self.warning)
+                    payload = self.ctx.api.post.call_args.args[1]
+                    fields = payload["issues"][0] if command == "create" else payload["set"]
+                    self.assertEqual(fields["description"], flags["description"])
+
+    def test_body_file_warns(self):
+        for command in ("create", "update"):
+            with self.subTest(command=command), patch.object(commands, "_read_file", return_value="## Acceptance\nWorks") as read:
+                outcome = self.run_command(command, {"body_file": "/tmp/acceptance.md"})
+                self.assertEqual(outcome.stderr, self.warning)
+                read.assert_called_once_with(self.ctx, "/tmp/acceptance.md")
+
+    def test_acceptance_suppresses_warning(self):
+        for command in ("create", "update"):
+            with self.subTest(command=command):
+                outcome = self.run_command(command, {"description": "## Acceptance", "acceptance": "Must work"})
+                self.assertEqual(outcome.stderr, "")
+
+    def test_heading_levels_case_and_empty_acceptance(self):
+        for command in ("create", "update"):
+            for level in range(1, 7):
+                with self.subTest(command=command, level=level):
+                    outcome = self.run_command(command, {"description": "Body\n   " + "#" * level + " aCcEpTaNcE criteria", "acceptance": ""})
+                    self.assertEqual(outcome.stderr, self.warning)
+
+    def test_no_heading_has_no_warning(self):
+        for command in ("create", "update"):
+            for description in (None, "", "Acceptance", "Body with ## Acceptance", "## Acceptances", "####### Acceptance", "    ## Acceptance"):
+                with self.subTest(command=command, description=description):
+                    flags = {} if description is None else {"description": description}
+                    self.assertEqual(self.run_command(command, flags).stderr, "")
+
+    def test_create_file_path_has_no_warning(self):
+        with patch.object(commands, "_read_file", return_value="unused"), patch.object(
+            commands, "parse_beads_file", return_value=[{"title": "Task", "description": "## Acceptance"}]
+        ):
+            self.assertEqual(self.run_command("create", {"file": "items.md"}).stderr, "")

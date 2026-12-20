@@ -286,6 +286,14 @@ Request: No query parameters.
 
 Answer: Server-Sent Events, not a JSON response body. Sends `event: change` with JSON `data: {"seq": 1}` on connection and after committed writes. Idle connections get `: ping` after 15 seconds. Notifications may combine writes and the sequence need not change for a settings write. Fetch `/api/changes` to get issue snapshots. At most 8 streams can be open.
 
+### `GET /api/upgrade`
+
+Stability: **internal**.
+
+Request: No query parameters.
+
+Answer: JSON with boolean `running`, the server `version` and `log` containing the last 20 upgrade log lines or an empty string.
+
 ### `GET /board`
 
 Stability: **internal**.
@@ -405,6 +413,14 @@ Stability: **internal**.
 Request: JSON: boolean `on`. Turns the daily version check on or off.
 
 Answer: JSON with boolean `update_check`.
+
+### `POST /api/admin/upgrade`
+
+Stability: **internal**.
+
+Request: Body ignored. Starts bd-lite upgrade on the server. Refuses an editable install, a running upgrade or an active tracker switch with 409.
+
+Answer: JSON with `started` true and the absolute `log` path.
 
 ### `POST /api/admin/writable`
 

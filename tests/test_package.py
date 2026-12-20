@@ -11,7 +11,7 @@ from bd_lite import proc
 
 class PackageTest(unittest.TestCase):
     def test_version_is_set(self):
-        self.assertRegex(bd_lite.VERSION, r"^\d+\.\d+\.\d+$")
+        self.assertRegex(bd_lite.VERSION, r"^\d+\.\d+\.\d+(\+g[0-9a-f]{7}|\+dev)?$")
 
     def test_no_window_is_an_int(self):
         self.assertIsInstance(proc.NO_WINDOW, int)

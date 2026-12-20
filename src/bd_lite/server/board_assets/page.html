@@ -11,7 +11,7 @@
 <header class="bar">
   <h1>Board</h1>
   <button id="new-version" class="version-link" type="button" aria-label="" popovertarget="new-version-note" hidden><span class="dot" aria-hidden="true"></span><span class="v"></span><span class="out"> out</span></button>
-  <div id="new-version-note" popover><p class="vn-head">bd-lite <span class="v"></span> is out</p><p class="vn-sub">You have <span class="running"></span>. To upgrade, run:</p><p class="vn-cmd"><code>bd-lite upgrade</code></p></div>
+  <div id="new-version-note" popover><p class="vn-head">bd-lite <span class="v"></span> is out</p><p class="vn-sub">You have <span class="running"></span>. The board and bd stop for about a minute while it upgrades.</p><button id="upgrade" class="primary" type="button">Upgrade</button><p id="upgrade-progress" class="vn-sub" role="status" hidden></p><p id="upgrade-failure" class="vn-fail" role="alert" hidden></p><pre id="upgrade-log" class="vn-log" hidden></pre></div>
   <select id="repo" aria-label="Repo"><option value="">All repos</option></select>
   <input id="f-text" type="search" placeholder="Search" aria-label="Search">
   <div id="filters">

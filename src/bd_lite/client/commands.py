@@ -462,7 +462,14 @@ def _spec_from_flags(call: Call, ctx: Context) -> dict:
     return spec
 
 
+def _acceptance_warning(description, acceptance) -> str:
+    if not acceptance and re.search(r"^\s{0,3}#{1,6}\s*acceptance\b", description or "", re.I | re.M):
+        return "Warning: the description holds an Acceptance heading but no --acceptance was given. Pass --acceptance so the item has acceptance criteria.\n"
+    return ""
+
+
 def cmd_create(call: Call, ctx: Context) -> Outcome:
+    warning = ""
     from_file = bool(call.flags.get("file"))
     if from_file:
         try:
@@ -470,15 +477,17 @@ def cmd_create(call: Call, ctx: Context) -> Outcome:
         except BeadsFileError as error:
             raise ArgvError(str(error)) from None
     else:
-        specs = [_spec_from_flags(call, ctx)]
+        spec = _spec_from_flags(call, ctx)
+        specs = [spec]
+        warning = _acceptance_warning(spec.get("description"), spec.get("acceptance_criteria"))
     made = ctx.api.post(ctx.path("create"), {"actor": ctx.actor(), "owner": repo_lookup.git_config(ctx.root, "user.email"),
                                              "issues": specs})
     if call.flags.get("silent"):
-        return Outcome("".join(f"{m['id']}\n" for m in made))
+        return Outcome("".join(f"{m['id']}\n" for m in made), stderr=warning)
     if call.json:
         # bd prints a list for -f, and one object with sorted keys plus schema_version otherwise.
-        return Outcome(_json(made) if from_file else _json(dict(sorted({**made[0], "schema_version": 1}.items()))))
-    return Outcome("".join(text.created_text(m) for m in made))
+        return Outcome(_json(made) if from_file else _json(dict(sorted({**made[0], "schema_version": 1}.items()))), stderr=warning)
+    return Outcome("".join(text.created_text(m) for m in made), stderr=warning)
 
 
 def cmd_update(call: Call, ctx: Context) -> Outcome:
@@ -491,6 +500,7 @@ def cmd_update(call: Call, ctx: Context) -> Outcome:
         fields["description"] = _read_body_file(ctx, flags["body_file"])
     if flags.get("design_file"):
         fields["design"] = _read_file(ctx, flags["design_file"])
+    warning = _acceptance_warning(fields.get("description"), fields.get("acceptance_criteria"))
     result = ctx.api.post(ctx.path("update"), {
         "actor": ctx.actor(), "ids": ids, "claim": bool(flags.get("claim")), "if_assignee": flags.get("if_assignee"),
         "if_status": flags.get("if_status"), "set": fields, "add_labels": _split(flags.get("add_label")),
@@ -498,8 +508,8 @@ def cmd_update(call: Call, ctx: Context) -> Outcome:
         "unset_metadata": [str(key).strip() for key in flags.get("unset_meta") or []],
         **({"parent": flags["parent"]} if "parent" in flags else {})})
     if call.json:
-        return Outcome(_json(result["updated"]))
-    return Outcome("".join(f"✓ Updated issue: {u['id']} — {u['title']}\n" for u in result["updated"]))
+        return Outcome(_json(result["updated"]), stderr=warning)
+    return Outcome("".join(f"✓ Updated issue: {u['id']} — {u['title']}\n" for u in result["updated"]), stderr=warning)
 
 
 def cmd_close(call: Call, ctx: Context) -> Outcome:
@@ -694,7 +704,9 @@ def run_local(call: Call) -> Outcome:
             return Outcome(stderr=f'Error: unknown command "{" ".join(call.args)}". bd help lists the commands.\n', code=1)
         return Outcome(output)
     if call.command == "version":
-        return Outcome(f"bd (bd-lite {VERSION})\n")
+        release = VERSION.split("+")[0]
+        # Team tooling reads the release from "(bd-lite x.y.z)", so a checkout build names itself after it.
+        return Outcome(f"bd (bd-lite {release})" + (f" dev build {VERSION}" if release != VERSION else "") + "\n")
     if call.command in ("dolt push", "dolt pull", "dolt remote"):
         # Nothing to sync, and the hooks and tasks that call these keep working unchanged.
         return Outcome("bd-lite: no sync needed\n")

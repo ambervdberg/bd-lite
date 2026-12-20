@@ -4,9 +4,46 @@ import os
 import threading
 from unittest import mock
 
-from helpers import ServerCase
+from helpers import DbCase, ServerCase
 
-from bd_lite.server import paths, schema, writes
+from bd_lite.server import board_upgrade, paths, schema, writes
+from bd_lite.server.api import Api
+
+
+class BoardUpgradeApiTest(DbCase):
+    def test_upgrade_checks_headers_token_origin_and_host(self):
+        api = Api(self.db, token="secret")
+        valid = {"Host": "localhost", "X-BD-Lite": "1", "Authorization": "Bearer secret",
+                 "Origin": "http://localhost"}
+        with mock.patch.object(board_upgrade, "start") as start:
+            for change, status in [({"X-BD-Lite": ""}, 403), ({"Authorization": "Bearer wrong"}, 401),
+                                   ({"Origin": "https://foreign.test"}, 403), ({"Host": "foreign.test"}, 403)]:
+                response = api.handle("POST", "/api/admin/upgrade", {}, {**valid, **change}, b"")
+                self.assertEqual(response.status, status)
+            start.assert_not_called()
+
+    def test_upgrade_ignores_body_and_works_while_read_only(self):
+        self.db.write(lambda conn: writes.set_writable(conn, False))
+        with mock.patch.object(board_upgrade, "start", return_value={"started": True, "log": "/fake/log"}) as start:
+            response = Api(self.db).handle("POST", "/api/admin/upgrade", {}, {"X-BD-Lite": "1"}, b"not JSON")
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.body), {"started": True, "log": "/fake/log"})
+        start.assert_called_once_with()
+
+    def test_upgrade_refused_during_tracker_switch(self):
+        self.db.write(lambda conn: writes.set_setting(conn, writes.TRACKER_SWITCH, "switch"))
+        with mock.patch.object(board_upgrade, "start") as start:
+            response = Api(self.db).handle("POST", "/api/admin/upgrade", {}, {"X-BD-Lite": "1"}, b"")
+        self.assertEqual(response.status, 409)
+        self.assertEqual(json.loads(response.body)["error"], "a switch to tracker is in progress")
+        start.assert_not_called()
+
+    def test_upgrade_state(self):
+        state = {"running": True, "version": "1.0.0", "log": "last line"}
+        with mock.patch.object(board_upgrade, "state", return_value=state) as get_state:
+            response = Api(self.db).handle("GET", "/api/upgrade", {}, {}, b"")
+        self.assertEqual((response.status, json.loads(response.body)), (200, state))
+        get_state.assert_called_once_with()
 
 
 class ApiTest(ServerCase):

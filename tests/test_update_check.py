@@ -144,6 +144,15 @@ class UpdateCheckTest(TempHomeCase):
                 update_check.check_once(self.db, fetch=fetch)
                 self.assertEqual(fetch.call_count, 0 if editable else 1)
 
+    def test_dev_build_sees_only_a_higher_release_as_new(self):
+        with mock.patch.object(update_check, "VERSION", "1.1.0+gabc1234"):
+            for version, expected in [("1.1.0", None), ("1.0.9", None), ("1.1.1", "1.1.1"), ("1.2.0", "1.2.0")]:
+                with self.subTest(version=version):
+                    self.set_setting("update_newest", version)
+                    self.set_setting("update_check", "1")
+                    with self.db.read() as conn:
+                        self.assertEqual(update_check.new_version(conn), expected)
+
     def test_new_version_only_when_on_and_newer(self):
         with mock.patch.object(update_check, "VERSION", "1.0.0"):
             for version, on, expected in [("1.1.0", "1", "1.1.0"), ("1.0.0", "1", None),

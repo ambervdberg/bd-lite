@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,8 @@ class FakeRun:
         self.dirty = ""
         self.inside_git = "true\n"
         self.commit = "old-commit"
+        self.refs = {"refs/tags/v0.1.23": "new-commit", "refs/remotes/origin/develop": "new-commit"}
+        self.reported = "0.1.23"
         self.setup_out = "setup complete\nwarning: keep this warning\n"
         self.setup_err = "warning: another warning\n"
         self.dry_run = "Would install 1 package\n - bd-lite==0.1.22\n + bd-lite==0.1.23\n"
@@ -47,11 +50,17 @@ class FakeRun:
                 out = self.dirty
             elif command == ["rev-parse", "HEAD"]:
                 out = self.commit + "\n"
+            elif command[:3] == ["rev-parse", "--verify", "--quiet"]:
+                ref = command[3].removesuffix("^{commit}")
+                if ref not in self.refs:
+                    return subprocess.CompletedProcess(args, 1, "", "")
+                out = self.refs[ref] + "\n"
+                self.reported = "0.1.23+gabc1234" if ref == "refs/remotes/origin/develop" else "0.1.23"
             elif command[:2] == ["checkout", "--quiet"]:
                 self.commit = command[2]
-            elif command != ["fetch", "--tags", "origin"] and command != [
-                "rev-parse", "--verify", "--quiet", "refs/tags/v0.1.23^{commit}"
-            ]:
+            elif command[:2] == ["fetch", "origin"]:
+                pass
+            elif command != ["fetch", "--tags", "origin"]:
                 raise AssertionError(args)
         elif args[:4] == ["uv", "pip", "install", "--dry-run"]:
             return subprocess.CompletedProcess(args, 0, "", self.dry_run)
@@ -62,13 +71,17 @@ class FakeRun:
         elif args == [self.entries["bd-lite"], "setup", "--yes"]:
             return subprocess.CompletedProcess(args, 0, self.setup_out, self.setup_err)
         elif args == [self.entries["bd"], "version"]:
-            out = "bd-lite 0.1.23\n"
+            out = f"bd-lite {self.reported}\n"
         elif args == [self.entries["bd-lite"], "stop"]:
             pass
         elif args[0] == self.entries["bd-lite-server"]:
             assert args[1] == "restore-backup" and args[-1] == "--yes"
         elif args[1:2] == ["-c"]:
             assert Path(args[0]).parent.parent == self.tool_dir / "bd-lite"
+            if args[2] == "from bd_lite import VERSION; print(VERSION)":
+                out = self.reported + "\n"
+            else:
+                assert args[2].startswith("import ")
         else:
             raise AssertionError(args)
         return subprocess.CompletedProcess(args, 0, out, "")
@@ -100,7 +113,8 @@ def install(tmp_path):
     runner = FakeRun(tool_dir, checkout, entries)
     old = {"version": "0.1.22", "schema": 4, "board": "myhost"}
     new = {**old, "version": "0.1.23"}
-    health = mock.Mock(side_effect=lambda: dict(old if runner.commit == "old-commit" else new))
+    health = mock.Mock(side_effect=lambda: dict(old if runner.commit == "old-commit"
+                                              else {**new, "version": runner.reported}))
     backup = mock.Mock(return_value=tmp_path / "backup")
     home = tmp_path / "home"
     home.mkdir()
@@ -109,8 +123,8 @@ def install(tmp_path):
                            backup=backup, home=home, sleep=mock.Mock(), tmp=tmp_path)
 
 
-def perform(install, tag="v0.1.23"):
-    return upgrade.upgrade(tag, run=install.runner, health=install.health, backup=install.backup,
+def perform(install, ref="v0.1.23"):
+    return upgrade.upgrade(ref, run=install.runner, health=install.health, backup=install.backup,
                            sleep=install.sleep, home=install.home)
 
 
@@ -148,10 +162,13 @@ def test_refuse_unsupported_install(install, capsys, reason):
     install.backup.assert_not_called()
 
 
-def test_normal_install_refuses_a_tag(install, capsys):
+@pytest.mark.parametrize("ref", ["v0.1.23", "develop"])
+def test_normal_install_refuses_a_ref(install, capsys, ref):
     install.write_receipt(editable=False)
-    assert perform(install, "v0.1.23") == 2
-    assert "only on an editable install" in capsys.readouterr().err
+    assert perform(install, ref) == 2
+    assert capsys.readouterr().err == (
+        "bd-lite upgrade: a tag or branch works only on an editable install. "
+        "Run bd-lite upgrade without one for the newest release\n")
     assert commands(install) == [["uv", "tool", "dir"]]
 
 
@@ -210,25 +227,37 @@ def test_normal_install_failure_before_stop_changes_nothing(install, capsys, fai
     assert stop(install) not in commands(install)
 
 
-def test_windows_hands_off_to_base_python_outside_tool_folder(install, capsys):
+@pytest.mark.parametrize("base", ["python.exe", "pythonw.exe"])
+@pytest.mark.parametrize("env_log", [None, "board upgrade.log"])
+def test_windows_hands_off_to_base_python_outside_tool_folder(install, capsys, env_log, base):
     popen = mock.Mock()
     install.write_receipt(editable=False)
     tool, requirement = upgrade.read_receipt(install.runner)[1], {"name": "bd-lite", "extras": ["azure"]}
     with mock.patch.object(upgrade, "VERSION", "0.1.22"), \
-            mock.patch.object(sys, "_base_executable", "C:/uv/python/python.exe", create=True):
+            mock.patch.object(sys, "_base_executable", f"C:/uv/python/{base}", create=True), \
+            mock.patch.dict(os.environ, {"BD_LITE_HOME": str(install.tmp / "server"),
+                                         "BD_LITE_CONFIG_HOME": str(install.tmp / "client")}):
+        os.environ.pop("BD_LITE_UPGRADE_LOG", None)
+        if env_log:
+            os.environ["BD_LITE_UPGRADE_LOG"] = str(install.tmp / env_log)
         assert upgrade.upgrade_normal(install.tool_dir, tool, requirement, run=install.runner,
                                       health=install.health, backup=install.backup, home=install.home,
                                       platform="win32", popen=popen) == 0
     args = popen.call_args.args[0]
-    assert args[:2] == ["C:/uv/python/python.exe", "-I"]
+    assert args[:2] == [str(Path("C:/uv/python/python.exe")), "-I"]
     assert popen.call_args.kwargs["cwd"] == install.home
     script, plan_file = Path(args[2]), Path(args[3])
     assert script.read_text(encoding="utf-8") == Path(upgrade.upgrade_steps.__file__).read_text(encoding="utf-8")
     plan = json.loads(plan_file.read_text(encoding="utf-8"))
-    assert plan == {"entries": install.entries, "requirement": "bd-lite[azure]", "version": "0.1.23",
-                    "old": "0.1.22", "tool_folder": str(install.tool_dir / "bd-lite")}
+    expected = {"entries": install.entries, "requirement": "bd-lite[azure]", "version": "0.1.23",
+                "old": "0.1.22", "tool_folder": str(install.tool_dir / "bd-lite")}
+    if env_log:
+        expected["log"] = str(install.tmp / env_log)
+    assert plan == expected
     assert stop(install) not in commands(install)
-    assert "new window" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "new window" in output
+    assert f"Log: {expected.get('log') or script.parent / 'upgrade.log'}" in output
     shutil.rmtree(script.parent)
 
 
@@ -256,22 +285,25 @@ def test_requirement_text_turns_a_path_into_a_file_url(tmp_path):
         f"bd-lite @ {tmp_path.as_uri()}"
 
 
-def test_editable_install_requires_tag(install, capsys):
+def test_editable_install_requires_ref(install, capsys):
     assert perform(install, None) == 2
-    assert "release tag is required" in capsys.readouterr().err
+    assert capsys.readouterr().err == (
+        "bd-lite upgrade: a release tag or branch is required on an editable install, "
+        "for example bd-lite upgrade v1.2.3 or bd-lite upgrade develop\n")
     assert commands(install) == [["uv", "tool", "dir"]]
     install.backup.assert_not_called()
     install.health.assert_not_called()
 
 
-def test_missing_tag_stops_before_stop(install, capsys):
-    command = git(install, "rev-parse", "--verify", "--quiet", "refs/tags/v0.1.23^{commit}")
-    install.runner.failures[tuple(command)] = (1, "tag not found")
-    assert perform(install) == 1
-    err = capsys.readouterr().err
-    assert "tag not found" in err and "exit code 1" in err
-    assert "refs/tags/v0.1.23^{commit}" in err
+@pytest.mark.parametrize("ref", ["v9.9.9", "unknown-branch"])
+def test_missing_ref_stops_before_backup_and_stop(install, capsys, ref):
+    assert perform(install, ref) == 1
+    assert capsys.readouterr().err == f"bd-lite upgrade: no tag or branch {ref!r} on origin\n"
+    assert git(install, "rev-parse", "--verify", "--quiet", f"refs/tags/{ref}^{{commit}}") in commands(install)
+    assert git(install, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{ref}^{{commit}}") in commands(install)
     assert stop(install) not in commands(install)
+    assert not reinstalls(install)
+    assert not any(args[3:5] == ["checkout", "--quiet"] for args in commands(install))
     install.backup.assert_not_called()
 
 
@@ -289,12 +321,21 @@ def test_only_agents_file_is_allowed(install):
     assert stop(install) in commands(install)
 
 
-def test_same_version_does_not_backup(install, capsys):
-    install.old["version"] = "0.1.23"
-    assert perform(install) == 0
-    assert "bd-lite is already at 0.1.23, nothing to do" in capsys.readouterr().out
+@pytest.mark.parametrize("ref", ["v0.1.23", "develop"])
+def test_same_commit_does_not_backup(install, capsys, ref):
+    known_ref = "refs/tags/v0.1.23" if ref == "v0.1.23" else "refs/remotes/origin/develop"
+    install.runner.refs[known_ref] = "old-commit"
+    assert perform(install, ref) == 0
+    assert f"bd-lite is already at {ref} (0.1.22), nothing to do" in capsys.readouterr().out
     assert stop(install) not in commands(install)
     install.backup.assert_not_called()
+
+
+def test_same_release_version_with_a_new_commit_upgrades(install):
+    install.old["version"] = "0.1.23"
+    assert perform(install) == 0
+    assert git(install, "checkout", "--quiet", "new-commit") in commands(install)
+    install.backup.assert_called_once_with()
 
 
 def test_initial_health_failure_stops(install, capsys):
@@ -342,6 +383,8 @@ def test_schema_change_restores_backup_on_rollback(install, capsys):
 def test_happy_path_keeps_extras_and_reports(install, capsys):
     install.new["schema"] = 5
     assert perform(install) == 0
+    assert git(install, "checkout", "--quiet", "new-commit") in commands(install)
+    assert git(install, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/v0.1.23^{commit}") not in commands(install)
     assert reinstalls(install) == [["uv", "tool", "install", "--force", "--editable", f"{install.checkout}[azure]"]]
     assert ([install.entries["bd-lite"], "setup", "--yes"], install.home) in install.runner.calls
     python = install.tool_dir / "bd-lite" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
@@ -352,6 +395,41 @@ def test_happy_path_keeps_extras_and_reports(install, capsys):
         assert text in report
     assert "setup complete" not in report
     install.backup.assert_called_once_with()
+
+
+def test_branch_upgrade_installs_commit_and_checks_reported_version(install, capsys):
+    assert perform(install, "develop") == 0
+    calls = commands(install)
+    assert git(install, "fetch", "--tags", "origin") in calls
+    assert git(install, "fetch", "origin", "+refs/heads/develop:refs/remotes/origin/develop") in calls
+    assert git(install, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop^{commit}") in calls
+    assert git(install, "checkout", "--quiet", "new-commit") in calls
+    assert git(install, "checkout", "--quiet", "develop") not in calls
+    python = upgrade._tool_python(install.tool_dir)
+    version_command = [python, "-c", "from bd_lite import VERSION; print(VERSION)"]
+    assert calls.index(version_command) == calls.index(reinstalls(install)[0]) + 1
+    assert install.runner.reported == "0.1.23+gabc1234"
+    assert install.health.call_count == 2
+    install.sleep.assert_not_called()
+    install.backup.assert_called_once_with()
+    assert "Upgraded bd-lite 0.1.22 to 0.1.23+gabc1234" in capsys.readouterr().out
+
+
+def test_tag_upgrade_does_not_fetch_a_branch(install):
+    assert perform(install, "v0.1.23") == 0
+    assert not [c for c in commands(install) if "fetch" in c and c[-1].startswith("+refs/heads/")]
+
+
+def test_branch_upgrade_failed_health_rolls_back(install, capsys):
+    install.health.side_effect = lambda: dict(install.old) if install.runner.commit == "old-commit" else None
+    assert perform(install, "develop") == 1
+    assert git(install, "checkout", "--quiet", "new-commit") in commands(install)
+    assert git(install, "checkout", "--quiet", "old-commit") in commands(install)
+    assert len(reinstalls(install)) == 2
+    assert reinstalls(install)[0] == reinstalls(install)[1]
+    assert reinstalls(install)[0][-1] == f"{install.checkout}[azure]"
+    assert [install.entries["bd-lite-server"], "restore-backup", str(install.backup.return_value), "--yes"] in commands(install)
+    assert "Rollback succeeded, bd-lite is back at 0.1.22" in capsys.readouterr().err
 
 
 def test_extras_import_failure_rolls_back_without_restore_for_same_schema(install, capsys):
@@ -369,7 +447,8 @@ def test_missing_and_unknown_extras(install, extras, suffix, imports):
     install.write_receipt(extras=extras)
     assert perform(install) == 0
     assert reinstalls(install)[0][-1] == str(install.checkout) + suffix
-    assert [args[2] for args in commands(install) if args[1:2] == ["-c"]] == imports
+    assert [args[2] for args in commands(install) if args[1:2] == ["-c"]] == [
+        "from bd_lite import VERSION; print(VERSION)", *imports]
 
 
 def test_health_retries_until_new_version(install):
@@ -389,7 +468,7 @@ def test_changed_board_rolls_back(install, capsys):
 def test_command_failures_after_stop_roll_back(install, capsys, step):
     failures = {
         "stop": stop(install),
-        "checkout": git(install, "checkout", "--quiet", "v0.1.23"),
+        "checkout": git(install, "checkout", "--quiet", "new-commit"),
         "install": ["uv", "tool", "install", "--force", "--editable", f"{install.checkout}[azure]"],
         "setup": [install.entries["bd-lite"], "setup", "--yes"],
     }
@@ -409,12 +488,12 @@ def test_failed_rollback_health_warns_tracker_may_be_down(install, capsys):
     assert "tracker may be down" in err and "bd-lite status" in err
 
 
-@pytest.mark.parametrize("tag", ["v0.1.23", None])
-def test_cli_dispatches_before_config_load(tag):
+@pytest.mark.parametrize("ref", ["v0.1.23", "develop", None])
+def test_cli_dispatches_before_config_load(ref):
     with mock.patch.object(upgrade, "run", return_value=17) as run, \
             mock.patch.object(settings, "load_config", side_effect=AssertionError("config loaded too early")):
-        assert cli.main(["upgrade", tag] if tag is not None else ["upgrade"]) == 17
-    assert run.call_args.args[0].tag == tag
+        assert cli.main(["upgrade", ref] if ref is not None else ["upgrade"]) == 17
+    assert run.call_args.args[0].ref == ref
 
 
 def test_upgrade_help(capsys):
@@ -423,7 +502,7 @@ def test_upgrade_help(capsys):
     assert error.value.code == 0
     text = " ".join(capsys.readouterr().out.lower().split())
     for phase in ("check", "backup", "install", "rollback", "bd-lite stop",
-                  "uv tool upgrade bd-lite", "bd-lite setup --yes", "v1.2.3"):
+                  "uv tool upgrade bd-lite", "bd-lite setup --yes", "v1.2.3", "branch on origin", "develop", "[ref]"):
         assert phase in text
 
 
@@ -449,7 +528,7 @@ def test_run_uses_snapshot_and_injected_dependencies(install):
     with mock.patch.object(upgrade, "upgrade", return_value=0) as work, \
             mock.patch.object(Path, "home", return_value=install.home), \
             mock.patch.object(upgrade, "snapshot_from_server", return_value=install.backup.return_value) as snapshot:
-        assert upgrade.run(argparse.Namespace(tag="v0.1.23")) == 0
+        assert upgrade.run(argparse.Namespace(ref="v0.1.23")) == 0
         args, kwargs = work.call_args
         assert args == ("v0.1.23",)
         assert kwargs["home"] == install.home
@@ -567,3 +646,19 @@ def test_upgrade_really_runs_setup_yes_and_preserves_choices(install, tmp_path, 
     assert not agent_hooks.has_entry(codex)
     assert posts == []
     assert "BD_LITE_ALLOWED_HOSTS" not in os.environ
+
+
+def test_branch_refspec_reaches_a_single_branch_clone(tmp_path):
+    def sh(*args, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd,
+                              capture_output=True, text=True)
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    sh("init", "-q", "-b", "main", str(origin), cwd=tmp_path)
+    sh("commit", "-q", "--allow-empty", "-m", "one", cwd=origin)
+    sh("branch", "develop", cwd=origin)
+    sh("clone", "-q", "--single-branch", "--branch", "main", str(origin), str(clone), cwd=tmp_path)
+    lookup = ["rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop^{commit}"]
+    assert sh(*lookup, cwd=clone).returncode == 1
+    assert sh("fetch", "origin", "+refs/heads/develop:refs/remotes/origin/develop", cwd=clone).returncode == 0
+    assert sh(*lookup, cwd=clone).returncode == 0
+    assert sh("fetch", "origin", "+refs/heads/nope:refs/remotes/origin/nope", cwd=clone).returncode != 0

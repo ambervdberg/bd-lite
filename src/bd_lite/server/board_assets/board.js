@@ -13,7 +13,13 @@ const HUMAN_LABEL = 'human';
 const state = {repos: [], repo: '', issues: new Map(), ready: new Set(), seq: 0, writable: false, serverWritable: false,
   beadsRepos: new Set(), actor: 'board', open: null, returnCard: null,
   parent: '', errorField: '', humanSaving: false, needsYou: false, base: null, polling: false, pollAgain: false,
-  loaded: false, generation: 0, streaming: false};
+  loaded: false, generation: 0, streaming: false, upgrading: false, newVersion: '', version: ''};
+
+const UPGRADE_FAILURES = {
+  start: 'The upgrade did not start: ',
+  stopped: version => `The upgrade stopped. You still have ${version}. The end of its log:`,
+  timeout: log => `The board did not come back after 10 minutes. On the computer that runs bd-lite, run bd-lite start, then read the log at ${log}.`
+};
 
 function applyTheme(theme) {
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
@@ -551,12 +557,16 @@ byId('colnav').addEventListener('click', event => {
 });
 
 function showNewVersion(version, running) {
+  if (state.upgrading) return;
+  state.newVersion = version;
+  state.version = running;
   const notice = byId('new-version');
   const note = byId('new-version-note');
   document.querySelectorAll('#new-version .v, #new-version-note .v').forEach(element => {
     element.textContent = version || '';
   });
   note.querySelector('.running').textContent = running || '';
+  notice.querySelector('.out').textContent = ' out';
   notice.setAttribute('aria-label', `${version || ''} out, new bd-lite version`);
   notice.hidden = !version;
   if (!version && typeof note.hidePopover === 'function') {
@@ -565,6 +575,82 @@ function showNewVersion(version, running) {
     } catch {}
   }
 }
+
+async function startUpgrade() {
+  if (state.upgrading) return;
+  const version = state.newVersion;
+  const running = state.version;
+  const notice = byId('new-version');
+  const button = byId('upgrade');
+  let interval;
+  let timeout;
+  let finished = false;
+  let checking = false;
+  let sawDown = false;
+  let log = '';
+  let answer;
+
+  function finish(message) {
+    finished = true;
+    clearInterval(interval);
+    clearTimeout(timeout);
+    state.upgrading = false;
+    notice.classList.remove('busy');
+    button.textContent = 'Upgrade';
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    byId('upgrade-progress').hidden = true;
+    showNewVersion(version, running);
+    byId('upgrade-failure').textContent = message;
+    byId('upgrade-failure').hidden = false;
+    byId('upgrade-log').textContent = log;
+    byId('upgrade-log').hidden = !log;
+    // The repair line is at the end of the log.
+    byId('upgrade-log').scrollTop = byId('upgrade-log').scrollHeight;
+  }
+
+  state.upgrading = true;
+  button.disabled = true;
+  byId('upgrade-failure').hidden = true;
+  byId('upgrade-log').hidden = true;
+  try {
+    answer = await post('/api/admin/upgrade', {}, {readonlyOnConflict: false});
+  } catch (error) {
+    finish(UPGRADE_FAILURES.start + error.message);
+    return;
+  }
+  button.textContent = 'Upgrading';
+  button.setAttribute('aria-busy', 'true');
+  notice.classList.add('busy');
+  notice.querySelector('.v').textContent = 'Upgrading';
+  notice.querySelector('.out').textContent = '';
+  notice.setAttribute('aria-label', 'Upgrading bd-lite');
+  byId('upgrade-progress').textContent = `Upgrading to ${version}. The board comes back by itself.`;
+  byId('upgrade-progress').hidden = false;
+  timeout = setTimeout(() => finish(UPGRADE_FAILURES.timeout(answer.log)), 10 * 60 * 1000);
+  interval = setInterval(async () => {
+    if (checking) return;
+    checking = true;
+    try {
+      const answer = await getJson('/api/upgrade');
+      if (finished) return;
+      if (answer.log) log = answer.log;
+      if (answer.version !== running) {
+        finished = true;
+        clearInterval(interval);
+        clearTimeout(timeout);
+        location.reload();
+      } else if (sawDown || answer.running === false) {
+        finish(UPGRADE_FAILURES.stopped(running));
+      }
+    } catch (error) {
+      sawDown = true;
+    } finally {
+      checking = false;
+    }
+  }, 2000);
+}
+byId('upgrade').addEventListener('click', startUpgrade);
 
 // Reads settings and changes after stream notifications and on fallback poll ticks.
 async function poll() {

@@ -1,6 +1,7 @@
-"""Upgrade a uv tool install: a normal one to the newest release, an editable one to a tag with rollback."""
+"""Upgrade a uv tool install to the newest release or an editable checkout to a tag or origin branch with rollback."""
 
 import json
+import os
 import re
 import shlex
 import shutil
@@ -26,19 +27,19 @@ NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 def add_parser(commands) -> None:
     """Register the upgrade subcommand."""
     parser = commands.add_parser(
-        "upgrade", help="upgrade bd-lite: a normal install to the newest release, an editable install to a tag",
+        "upgrade", help="upgrade bd-lite: a normal install to the newest release, an editable install to a tag or branch",
         description="On a normal uv tool install, ask uv whether a newer release exists and stop when none does. "
                     "Otherwise make a local backup, then run bd-lite stop, uv tool upgrade bd-lite "
                     "(it keeps the extras) and bd-lite setup --yes and check the new version. "
                     "On Windows these steps run in a new window after bd-lite upgrade exits, since uv cannot "
                     "replace files a running bd-lite holds. A failed step is named with its repair command. "
-                    "On an editable install from a git checkout, check the release tag, clean checkout and "
+                    "On an editable install from a git checkout, check the release tag or branch on origin, clean checkout and "
                     "server health. Make a local backup before stopping the server. "
-                    "Install the tag with the current extras and run bd-lite setup --yes. "
+                    "Install the tag or branch commit with the current extras and run bd-lite setup --yes. "
                     "Check the version, board and extra imports. "
                     "On failure, rollback to the old commit and restore the backup if needed.")
-    parser.add_argument("tag", nargs="?", default=None,
-                        help="release tag to install, for example v1.2.3 (editable install only)")
+    parser.add_argument("ref", metavar="ref", nargs="?", default=None,
+                        help="release tag or branch on origin to install, for example v1.2.3 or develop (editable install only)")
 
 
 def _run(args, cwd=None) -> subprocess.CompletedProcess:
@@ -139,10 +140,16 @@ def hand_off(plan: dict, home: Path, *, popen=subprocess.Popen) -> int:
     folder = Path(tempfile.mkdtemp(prefix="bd-lite-upgrade-"))
     script = folder / "upgrade_steps.py"
     shutil.copyfile(upgrade_steps.__file__, script)
+    if os.environ.get("BD_LITE_UPGRADE_LOG"):
+        plan = {**plan, "log": os.environ["BD_LITE_UPGRADE_LOG"]}
     (folder / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
-    popen([getattr(sys, "_base_executable", sys.executable), "-I", str(script), str(folder / "plan.json")],
+    python = Path(getattr(sys, "_base_executable", sys.executable))
+    # The server runs as pythonw, which has no console, so the window would not show and its closing prompt would fail.
+    if python.name.lower() == "pythonw.exe":
+        python = python.with_name("python.exe")
+    popen([str(python), "-I", str(script), str(folder / "plan.json")],
           cwd=home, creationflags=NEW_CONSOLE)
-    console.out(f"The upgrade goes on in a new window once this command ends. Log: {folder / 'upgrade.log'}\n")
+    console.out(f"The upgrade goes on in a new window once this command ends. Log: {plan.get('log') or folder / 'upgrade.log'}\n")
     return 0
 
 
@@ -164,20 +171,20 @@ def upgrade_normal(tool_dir: Path, tool: dict, requirement: dict, *, run, health
     return upgrade_steps.run_steps(plan, run=lambda args: run(args, cwd=home), out=lambda text: console.out(text + "\n"))
 
 
-def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
-    """Check, back up, install and verify a release, rolling back after any stopped-server failure."""
+def upgrade(ref: str | None, *, run, health, backup, sleep, home: Path) -> int:
+    """Check, back up, install and verify a tag or branch, rolling back after any stopped-server failure."""
     try:
         tool_dir, tool = read_receipt(run)
         requirement = _requirement(tool)
         if not requirement.get("editable"):
-            if tag is not None:
-                console.err("bd-lite upgrade: a tag works only on an editable install. "
-                            "Run bd-lite upgrade without a tag for the newest release\n")
+            if ref is not None:
+                console.err("bd-lite upgrade: a tag or branch works only on an editable install. "
+                            "Run bd-lite upgrade without one for the newest release\n")
                 return 2
             return upgrade_normal(tool_dir, tool, requirement, run=run, health=health, backup=backup, home=home)
-        if tag is None:
-            console.err("bd-lite upgrade: a release tag is required on an editable install, "
-                        "for example bd-lite upgrade v1.2.3\n")
+        if ref is None:
+            console.err("bd-lite upgrade: a release tag or branch is required on an editable install, "
+                        "for example bd-lite upgrade v1.2.3 or bd-lite upgrade develop\n")
             return 2
         checkout = str(Path(requirement["editable"]))
         git = ["git", "-C", checkout]
@@ -190,7 +197,15 @@ def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
         admin, bd, server = (entries[name] for name in ("bd-lite", "bd", "bd-lite-server"))
         python = _tool_python(tool_dir)
         _checked(run, [*git, "fetch", "--tags", "origin"])
-        _checked(run, [*git, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}"])
+        target = run([*git, "rev-parse", "--verify", "--quiet", f"refs/tags/{ref}^{{commit}}"])
+        if target.returncode:
+            # A single-branch clone has no origin/<ref> from the tag fetch, so ask for the branch itself.
+            # A failed fetch means the branch is missing on origin: the lookup below then fails the same way.
+            run([*git, "fetch", "origin", f"+refs/heads/{ref}:refs/remotes/origin/{ref}"])
+            target = run([*git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{ref}^{{commit}}"])
+        if target.returncode:
+            raise RuntimeError(f"no tag or branch {ref!r} on origin")
+        target_commit = target.stdout.strip()
         dirty = _checked(run, [*git, "status", "--porcelain"]).stdout
         if any(line != "?? AGENTS.md" for line in dirty.splitlines()):
             raise RuntimeError(f"checkout has local changes:\n{dirty}")
@@ -200,9 +215,8 @@ def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
         if any(key not in old for key in ("version", "schema", "board")):
             raise RuntimeError(f"server health is missing version, schema or board: {old}")
         old_commit = _checked(run, [*git, "rev-parse", "HEAD"]).stdout.strip()
-        version = tag.removeprefix("v")
-        if version == old["version"]:
-            console.out(f"bd-lite is already at {version}, nothing to do\n")
+        if target_commit == old_commit:
+            console.out(f"bd-lite is already at {ref} ({old['version']}), nothing to do\n")
             return 0
         folder = backup()
     except Exception as error:
@@ -213,8 +227,9 @@ def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
     new = None
     try:
         _checked(run, [admin, "stop"])
-        _checked(run, [*git, "checkout", "--quiet", tag])
+        _checked(run, [*git, "checkout", "--quiet", target_commit])
         _checked(run, install)
+        version = _checked(run, [python, "-c", "from bd_lite import VERSION; print(VERSION)"]).stdout.strip()
         setup_ran = True
         setup = _checked(run, [admin, "setup", "--yes"], cwd=home)
         new = _wait_health(health, sleep, version, old.get("board_startup", old["board"]))
@@ -257,5 +272,5 @@ def upgrade(tag: str | None, *, run, health, backup, sleep, home: Path) -> int:
 
 def run(args) -> int:
     """Run upgrade with the installed commands and the local server."""
-    return upgrade(args.tag, run=_run, health=_health,
+    return upgrade(args.ref, run=_run, health=_health,
                    backup=lambda: snapshot_from_server(date.today().isoformat()), sleep=time.sleep, home=Path.home())

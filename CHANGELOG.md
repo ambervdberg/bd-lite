@@ -4,6 +4,21 @@ All notable changes to this project are recorded here, following Keep a Changelo
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
+### Added
+
+- The board version popover upgrades bd-lite with one click and shows the upgrade log path.
+- `bd-lite upgrade <branch>` installs a branch on an editable install and reports a dev version.
+- The release page publishes a public release with a live step list and folds the change list.
+- `bd` warns when a description holds an Acceptance heading and no acceptance.
+
+### Fixed
+
+- `bd-lite upgrade` fetches the branch by refspec, so a single-branch clone finds it.
+- The Windows steps window shows when the server starts an upgrade.
+- The release page lists only public-file commits under Not yet public and returns dialog focus after a redraw.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

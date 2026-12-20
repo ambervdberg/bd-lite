@@ -309,8 +309,15 @@ class MainTest(ClientCase):
 
     def test_version(self):
         out, _, code = self.bd("version")
-        self.assertEqual(out, f"bd (bd-lite {VERSION})\n")
+        release = VERSION.split("+")[0]
+        self.assertEqual(out, f"bd (bd-lite {release})" + (f" dev build {VERSION}" if release != VERSION else "") + "\n")
         self.assertIsNotNone(re.search(r"\(bd-lite ([0-9]+\.[0-9]+\.[0-9]+)\)", out))
+
+    def test_version_of_a_checkout_build_keeps_the_release_readable(self):
+        with mock.patch.object(commands, "VERSION", "1.1.0+gabc1234"):
+            out, _, code = self.bd("version")
+        self.assertEqual((out, code), ("bd (bd-lite 1.1.0) dev build 1.1.0+gabc1234\n", 0))
+        self.assertEqual(re.search(r"\(bd-lite ([0-9]+\.[0-9]+\.[0-9]+)\)", out).group(1), "1.1.0")
 
     def test_prime_prints_the_guide_and_memories(self):
         self.db.write(lambda c: writes.remember(c, "gx", "always say hi"))

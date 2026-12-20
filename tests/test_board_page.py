@@ -53,6 +53,127 @@ const card = id => [...document.querySelectorAll('.card')].find(element => eleme
 """
 
 
+class BoardUpgradeTest(PageScriptCase):
+    def upgrade_routes(self):
+        answers = routes()
+        answers["/api/settings"]["body"].update(new_version="1.1.0", version="1.0.0")
+        answers["/api/admin/upgrade"] = {"body": {"started": True, "log": "~/.bd-lite/server/logs/upgrade.log"}}
+        answers["/api/upgrade"] = {"body": {"running": True, "version": "1.0.0", "log": ""}}
+        return answers
+
+    def test_click_posts_and_busy_state_survives_poll(self):
+        result = run_page(page(), """
+          click($('upgrade'));
+          await settle();
+          const look = () => ({text: $('new-version').textContent, label: $('new-version').getAttribute('aria-label'),
+            busy: $('new-version').classList.contains('busy'), button: $('upgrade').textContent,
+            disabled: $('upgrade').disabled, ariaBusy: $('upgrade').getAttribute('aria-busy'),
+            progress: $('upgrade-progress').textContent, visible: !$('upgrade-progress').hidden,
+            title: document.querySelector('#new-version-note .vn-head').textContent});
+          const before = look();
+          click($('upgrade'));
+          routes['/api/settings'].body.new_version = null;
+          await clock.tick(60000);
+          return {before, after: look(), posts: requests.filter(r => r.method === 'POST'),
+                  checks: requests.filter(r => r.url === '/api/upgrade').length};
+        """, self.upgrade_routes())
+        busy = {"text": "Upgrading", "label": "Upgrading bd-lite", "busy": True,
+                "button": "Upgrading", "disabled": True, "ariaBusy": "true", "visible": True,
+                "progress": "Upgrading to 1.1.0. The board comes back by itself.", "title": "bd-lite 1.1.0 is out"}
+        self.assertEqual(result, {"before": busy, "after": busy, "checks": 30, "posts": [
+            {"method": "POST", "url": "/api/admin/upgrade", "body": {"actor": "board"},
+             "headers": {"Content-Type": "application/json", "X-BD-Lite": "1"}}]})
+
+    def test_new_server_version_reloads(self):
+        answers = self.upgrade_routes()
+        answers["/api/upgrade"]["body"]["version"] = "1.1.0"
+        result = run_page(page().replace("location.reload()", "window.upgradeReload()"), """
+          let reloads = 0;
+          window.upgradeReload = () => { reloads += 1; };
+          click($('upgrade'));
+          await settle();
+          await clock.tick(1999);
+          const before = reloads;
+          await clock.tick(1);
+          await clock.tick(10000);
+          return {before, reloads, checks: requests.filter(r => r.url === '/api/upgrade').length};
+        """, answers)
+        self.assertEqual(result, {"before": 0, "reloads": 1, "checks": 1})
+
+    def test_same_version_after_downtime_or_exit_shows_log(self):
+        for downtime in (True, False):
+            with self.subTest(downtime=downtime):
+                answers = self.upgrade_routes()
+                answers["/api/upgrade"]["body"].update(running=downtime, log="Step upgrade failed: <broken>\n")
+                result = run_page(page(), """
+                  const fetch = window.fetch;
+                  let failOnce = data;
+                  window.fetch = (url, options) => {
+                    if (url === '/api/upgrade' && failOnce) {
+                      failOnce = false;
+                      return Promise.reject(new Error('server down'));
+                    }
+                    return fetch(url, options);
+                  };
+                  click($('upgrade'));
+                  await settle();
+                  await clock.tick(data ? 4000 : 2000);
+                  const checks = requests.filter(r => r.url === '/api/upgrade').length;
+                  await clock.tick(6000);
+                  return {pill: $('new-version').textContent, label: $('new-version').getAttribute('aria-label'),
+                    busy: $('new-version').classList.contains('busy'), button: $('upgrade').textContent,
+                    disabled: $('upgrade').disabled, ariaBusy: $('upgrade').getAttribute('aria-busy'),
+                    progressHidden: $('upgrade-progress').hidden, failure: $('upgrade-failure').textContent,
+                    failureHidden: $('upgrade-failure').hidden, log: $('upgrade-log').textContent,
+                    logHidden: $('upgrade-log').hidden, logElements: $('upgrade-log').children.length,
+                    stopped: checks === requests.filter(r => r.url === '/api/upgrade').length};
+                """, answers, downtime)
+                self.assertEqual(result, {"pill": "1.1.0 out", "label": "1.1.0 out, new bd-lite version",
+                    "busy": False, "button": "Upgrade", "disabled": False, "ariaBusy": None,
+                    "progressHidden": True, "failure": "The upgrade stopped. You still have 1.0.0. The end of its log:",
+                    "failureHidden": False, "log": "Step upgrade failed: <broken>\n", "logHidden": False,
+                    "logElements": 0, "stopped": True})
+
+    def test_refused_post_shows_server_error(self):
+        answers = self.upgrade_routes()
+        answers["/api/admin/upgrade"] = {"status": 409, "body": {"error": "an upgrade is already running"}}
+        result = run_page(page(), """
+          click($('upgrade'));
+          await settle();
+          await clock.tick(2000);
+          return {failure: $('upgrade-failure').textContent, hidden: $('upgrade-failure').hidden,
+                  button: $('upgrade').textContent, disabled: $('upgrade').disabled,
+                  ariaBusy: $('upgrade').getAttribute('aria-busy'), pill: $('new-version').textContent,
+                  busy: $('new-version').classList.contains('busy'), writable: page('state.writable'),
+                  checks: requests.filter(r => r.url === '/api/upgrade').length};
+        """, answers)
+        self.assertEqual(result, {"failure": "The upgrade did not start: an upgrade is already running",
+                                  "hidden": False, "button": "Upgrade", "disabled": False, "ariaBusy": None,
+                                  "pill": "1.1.0 out", "busy": False, "writable": True, "checks": 0})
+
+    def test_ten_minutes_without_an_answer_shows_timeout_and_last_log(self):
+        for previous_log in ("", "upgrade: still working\n"):
+            with self.subTest(previous_log=previous_log):
+                answers = self.upgrade_routes()
+                answers["/api/upgrade"]["body"]["log"] = previous_log
+                result = run_page(page(), """
+                  click($('upgrade'));
+                  await settle();
+                  if (data) await clock.tick(2000);
+                  routes['/api/upgrade'] = null;
+                  await clock.tick(data ? 597999 : 599999);
+                  const before = $('upgrade-failure').hidden;
+                  await clock.tick(1);
+                  return {before, failure: $('upgrade-failure').textContent, hidden: $('upgrade-failure').hidden,
+                          log: $('upgrade-log').textContent, logHidden: $('upgrade-log').hidden,
+                          button: $('upgrade').textContent, busy: $('new-version').classList.contains('busy')};
+                """, answers, previous_log)
+                self.assertEqual(result, {"before": True,
+                    "failure": "The board did not come back after 10 minutes. On the computer that runs bd-lite, run bd-lite start, then read the log at ~/.bd-lite/server/logs/upgrade.log.",
+                    "hidden": False, "log": previous_log, "logHidden": not bool(previous_log),
+                    "button": "Upgrade", "busy": False})
+
+
 class BoardLoadTest(PageScriptCase):
     def test_new_version_notice_on_load(self):
         for version in (None, "1.1.0"):
@@ -71,8 +192,8 @@ class BoardLoadTest(PageScriptCase):
                 self.assertEqual(result, {"hidden": version is None, "display": "none" if version is None else "flex",
                                           "text": f"{version or ''} out", "label": f"{version or ''} out, new bd-lite version",
                                           "target": "new-version-note", "popover": True,
-                                          "note": f"bd-lite {version or ''} is outYou have 1.0.0. To upgrade, run:bd-lite upgrade",
-                                          "buttons": 0, "oldNotice": None})
+                                          "note": f"bd-lite {version or ''} is outYou have 1.0.0. The board and bd stop for about a minute while it upgrades.Upgrade",
+                                          "buttons": 1, "oldNotice": None})
 
     def test_poll_updates_and_hides_new_version_notice(self):
         data = routes()
@@ -94,7 +215,7 @@ class BoardLoadTest(PageScriptCase):
         """, data)
         self.assertEqual(result, {"initiallyHidden": True, "shown": {"hidden": False, "text": "1.1.0 out",
                                   "label": "1.1.0 out, new bd-lite version",
-                                  "note": "bd-lite 1.1.0 is outYou have 1.0.0. To upgrade, run:bd-lite upgrade"},
+                                  "note": "bd-lite 1.1.0 is outYou have 1.0.0. The board and bd stop for about a minute while it upgrades.Upgrade"},
                                   "finallyHidden": True, "closed": True})
 
     def test_cards_land_in_their_columns(self):

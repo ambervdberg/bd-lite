@@ -25,7 +25,7 @@ class VersionTest(unittest.TestCase):
 
     def test_version_matches_pyproject(self):
         pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
-        self.assertEqual(VERSION, tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"])
+        self.assertEqual(VERSION.split("+")[0], tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"])
 
 
 if __name__ == "__main__":
