@@ -113,7 +113,7 @@ Stability: **internal**.
 
 Request: Query: `since` defaults to 0, optional `repo`, `include_ephemeral` defaults to false.
 
-Answer: JSON with `seq` and `issues`. Each issue uses the list shape plus `repo`. Returns the current snapshot of each changed issue after `since`, ordered by its last event. Ephemeral issues stay out unless requested. `seq` is the greater of the journal maximum and `since`.
+Answer: JSON with `seq`, `issues` and `deleted`, the ids deleted after `since`. Each issue uses the list shape plus `repo`. Returns the current snapshot of each changed issue after `since`, ordered by its last event. Ephemeral issues stay out unless requested. `seq` is the greater of the journal maximum and `since`.
 
 ### `GET /api/health`
 
@@ -139,6 +139,14 @@ Request: Query: `id`, `name`.
 
 Answer: The raw file, not JSON. PDF uses attachment disposition, other types use inline. Markdown is served as plain UTF-8 text. Responses set nosniff and a restrictive Content-Security-Policy.
 
+### `GET /api/r/<repo>/blocked`
+
+Stability: **stable**.
+
+Request: Query: optional `parent` for transitive descendants, repeated or comma-separated `label`, `label_any`, `exclude_label`.
+
+Answer: Array of list issues plus `blocked_by_count` and `blocked_by` IDs. Excludes closed and ephemeral issues. Counts blocks targets that are not closed and inherited parent blocking. Ordered by priority, then newest creation time.
+
 ### `GET /api/r/<repo>/children`
 
 Stability: **stable**.
@@ -155,6 +163,14 @@ Request: Query: `id`.
 
 Answer: Array of comments, ordered by creation time and insertion order.
 
+### `GET /api/r/<repo>/dep-tree`
+
+Stability: **stable**.
+
+Request: Query: required `id`, `direction` down, up or both, default down, `max_depth` default 50 and at least 1.
+
+Answer: Flat array of list issues in depth-first preorder, each visited once, excluding relates-to edges. Each has `depth`, `parent_id` empty for the root, `truncated` false, and `edge_from_parent` except on the root. Shows depths 0 through max_depth minus 1. A missing root gives the same 404 as show.
+
 ### `GET /api/r/<repo>/deps`
 
 Stability: **stable**.
@@ -169,7 +185,7 @@ Stability: **stable**.
 
 Request: Query: `since` default 0, optional `issue` to filter by issue ID.
 
-Answer: Array of events with `seq` greater than `since`, ordered by sequence. The event journal is never pruned by age. Removing a repo deletes its journal.
+Answer: Array of events with `seq` greater than `since`, ordered by sequence. The event journal is never pruned by age. Deleting an issue removes its events. Removing a repo deletes its journal.
 
 ### `GET /api/r/<repo>/export`
 
@@ -474,6 +490,14 @@ Stability: **stable**.
 Request: JSON: `actor`, `ids` array, optional `until` in YYYY-MM-DDTHH:MM:SSZ form. Empty means no wake date. A passed date leaves the issue open.
 
 Answer: JSON with `deferred` array of objects with `id`, `title`.
+
+### `POST /api/r/<repo>/delete`
+
+Stability: **stable**.
+
+Request: JSON: required text `actor`, `ids` array of strings, optional booleans `force`, `cascade`, `dry_run`. Preview unless force is true and dry_run is false. Cascade includes every transitive dependent across all edge types. Read-only mode refuses previews too.
+
+Answer: JSON with boolean `deleted`, `issue_ids`, base `issues`, dependency rows in `dependencies`, connected issues with text references in `references`, `orphaned_issues`, `cascade`, `dry_run`, and counts `dependencies_removed`, `labels_removed`, `events_removed`, `references_updated`. Refused previews include `error`. Missing IDs abort with 404. Permanent deletion also removes comments and attachments, rewrites connected text references and records updates to surviving connected issues in one transaction. It cannot be undone. Restore the nightly backup to get a deleted issue back.
 
 ### `POST /api/r/<repo>/dep`
 
