@@ -2112,7 +2112,6 @@ bd-lite logs each of these calls, and `bd-lite status` lists them, so you can se
 * A board in your browser, built in, where you follow and edit the work. See [Board](../../how-it-works/board/).
 * Files on an item: images, PDFs and Markdown. See [attachments](../../how-it-works/board/#attachments).
 * Speed. `bd list` and `bd ready` ran two to three times as fast as beads 1.3.1 on the same data. [Speed](../../reference/speed/) has the numbers and the script to measure your own machine.
-* No Dolt sync to run or repair.
 
 ### Files on an item
 
@@ -3937,14 +3936,6 @@ What a cold sample is for each tool:
 * bd-lite: each sample follows a server restart and a deleted client mode cache (`modes.json`). The clock starts once the server answers its health check.
 
 The file cache of the operating system is not cleared, so cold is not a first call after a reboot.
-
-## What the numbers leave open
-
-[Section titled “What the numbers leave open”](#what-the-numbers-leave-open)
-
-* The page records no CPU, disk or memory for either machine.
-* The runs are not repeated for each release.
-* Larger repos, write commands and beads with a shared Dolt server were not measured.
 
 ## Run it yourself
 

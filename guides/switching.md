@@ -55,7 +55,6 @@ bd-lite logs each of these calls, and `bd-lite status` lists them, so you can se
 - A board in your browser, built in, where you follow and edit the work. See [Board](/bd-lite/how-it-works/board/).
 - Files on an item: images, PDFs and Markdown. See [attachments](/bd-lite/how-it-works/board/#attachments).
 - Speed. `bd list` and `bd ready` ran two to three times as fast as beads 1.3.1 on the same data. [Speed](/bd-lite/reference/speed/) has the numbers and the script to measure your own machine.
-- No Dolt sync to run or repair.
 
 ### Files on an item
 

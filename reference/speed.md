@@ -72,12 +72,6 @@ What a cold sample is for each tool:
 
 The file cache of the operating system is not cleared, so cold is not a first call after a reboot.
 
-## What the numbers leave open
-
-- The page records no CPU, disk or memory for either machine.
-- The runs are not repeated for each release.
-- Larger repos, write commands and beads with a shared Dolt server were not measured.
-
 ## Run it yourself
 
 From a checkout of the bd-lite repo:
