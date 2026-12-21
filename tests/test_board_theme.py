@@ -1,7 +1,6 @@
-"""Board theming: the token list in wiki/src/content/docs/guides/board-theming.md and board.css agree, and board-custom.css is inlined safely."""
+"""Board theming: theme blocks set only the color scheme, and board-custom.css is inlined safely."""
 
 import os
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +8,6 @@ from unittest import mock
 
 from bd_lite.server import board
 
-ROOT = Path(__file__).parent.parent
 CSS = (board.ASSETS / "board.css").read_text(encoding="utf-8")
 ORIGIN = "http://127.0.0.1:8765"
 
@@ -21,14 +19,7 @@ def render_with(custom: bytes | None) -> str:
         return board.render([ORIGIN])
 
 
-class TokenDocTest(unittest.TestCase):
-    def test_doc_table_lists_exactly_the_root_tokens(self):
-        root_block = CSS.splitlines()[0]
-        css_tokens = set(re.findall(r"(--[\w-]+):", root_block))
-        doc = (ROOT / "wiki" / "src" / "content" / "docs" / "guides" / "board-theming.md").read_text(encoding="utf-8")
-        doc_tokens = set(re.findall(r"^\| `(--[\w-]+)` \|", doc, re.M))
-        self.assertEqual(doc_tokens, css_tokens)
-
+class ThemeBlockTest(unittest.TestCase):
     def test_data_theme_blocks_set_only_the_color_scheme(self):
         self.assertIn(':root[data-theme="light"]{color-scheme:light}', CSS)
         self.assertIn(':root[data-theme="dark"]{color-scheme:dark}', CSS)

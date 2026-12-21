@@ -1,9 +1,0 @@
----
-// Show which release the dashboard serves.
-import Default from '@astrojs/starlight/components/Sidebar.astro';
-
-const release = process.env.WIKI_RELEASE;
----
-
-{release && <p class="wiki-release">Latest release: {release}</p>}
-<Default {...Astro.props}><slot /></Default>

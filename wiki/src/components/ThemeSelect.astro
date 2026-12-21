@@ -1,9 +1,0 @@
----
-import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
----
-
-<div><ThemeSelect /></div>
-{/* Removed, not hidden: once upgraded, the element would override the theme of the framing page. */}
-<script is:inline>
-	if (window.parent !== window) document.currentScript.previousElementSibling.remove();
-</script>
