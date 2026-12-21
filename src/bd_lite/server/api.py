@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from .. import VERSION
-from . import attachments, auth, backup, board, board_upgrade, events, jsonl, paths, reads, rules, schema, update_check, writes
+from . import attachments, auth, backup, board, board_upgrade, delete, events, jsonl, paths, reads, rules, schema, update_check, writes
 from .db import Db
 from .errors import BdError, InBeadsMode, ReadOnly
 
@@ -134,6 +134,20 @@ def _read_show(conn, prefix, q):
     return reads.show(conn, prefix, _many(q, "id"), include_dependents=_flag(q, "include_dependents"))
 
 
+def _read_blocked(conn, prefix, q):
+    return reads.blocked(conn, prefix, parent=_one(q, "parent"), labels=_many(q, "label"),
+                         labels_any=_many(q, "label_any"), exclude_labels=_many(q, "exclude_label"))
+
+
+def _read_dep_tree(conn, prefix, q):
+    raw = _one(q, "max_depth", "50")
+    try:
+        depth = int(raw)
+    except ValueError:
+        raise BdError(f"invalid number for --max-depth: {raw}") from None
+    return reads.dep_tree(conn, prefix, _one(q, "id"), direction=_one(q, "direction", "down"), max_depth=depth)
+
+
 def _read_deps(conn, prefix, q):
     return reads.dep_list(conn, prefix, _many(q, "id"), direction=_one(q, "direction", "down"), dep_type=_one(q, "type"))
 
@@ -171,6 +185,7 @@ def _read_rules(conn, prefix, q):
 
 
 REPO_READS: dict[str, Callable[[sqlite3.Connection, str, dict], object]] = {
+    "blocked": _read_blocked, "dep-tree": _read_dep_tree,
     "list": _read_list, "ready": _read_ready, "show": _read_show, "deps": _read_deps, "comments": _read_comments,
     "children": _read_children, "search": _read_search, "human": _read_human, "stats": _read_stats,
     "memories": _read_memories, "events": _read_events, "query": _read_query, "stale": _read_stale,
@@ -271,7 +286,20 @@ def _write_attachment_delete(conn, prefix, b):
     return attachments.remove(conn, prefix, b["actor"], b["id"], b["name"])
 
 
+def _write_delete(conn, prefix, b):
+    if not isinstance(b["actor"], str):
+        raise BdError("bad request: actor must be text")
+    if not isinstance(b["ids"], list) or not all(isinstance(item, str) for item in b["ids"]):
+        raise BdError("bad request: ids must be a list of strings")
+    for key in ("force", "cascade", "dry_run"):
+        if not isinstance(b.get(key, False), bool):
+            raise BdError(f"bad request: {key} must be true or false")
+    return delete.delete_issues(conn, prefix, b["actor"], b["ids"], force=b.get("force", False),
+                                cascade=b.get("cascade", False), dry_run=b.get("dry_run", False))
+
+
 REPO_WRITES: dict[str, Callable[[sqlite3.Connection, str, object], object]] = {
+    "delete": _write_delete,
     "create": _write_create, "update": _write_update, "reorder": _write_reorder, "close": _write_close, "reopen": _write_reopen,
     "defer": _write_defer, "undefer": _write_undefer, "dep": _write_dep, "label": _write_label, "comment": _write_comment,
     "human-respond": _write_human_respond, "remember": _write_remember, "forget": _write_forget,

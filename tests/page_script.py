@@ -6,8 +6,9 @@ function and returns what it returned, parsed from JSON. See that file for the n
 
 jsdom is a test dependency only, in `page_scripts/package.json`. The first test of a `PageScriptCase` installs it with
 `npm ci` when `node_modules` is missing or out of date with `package-lock.json`.
-`page_scripts/.npmrc` blocks install scripts and releases younger than 7 days. Without node or npm, or when the
-install fails, the tests of a `PageScriptCase` skip.
+`page_scripts/.npmrc` blocks install scripts and releases younger than 7 days. Without node or npm the tests of a
+`PageScriptCase` skip. With both on PATH, a failed install fails them with the npm error, so a gate run never passes
+without them.
 """
 
 import functools
@@ -55,25 +56,34 @@ def _jsdom_matches_lock() -> bool:
 
 
 @functools.cache
-def _install_jsdom_or_reason() -> str:
-    """Runs npm ci when jsdom is missing or out of date. Returns '' when page scripts can run here, else why not."""
+def _install_jsdom_or_reason() -> tuple[bool, str]:
+    """Runs npm ci when jsdom is missing or out of date. Returns (skip, reason): reason '' means page scripts can run
+    here, skip means node or npm is missing, else the reason is the npm error and the tests fail."""
     node, npm = shutil.which("node"), shutil.which("npm")
     if not node or not npm:
-        return "needs node and npm"
+        return (True, "needs node and npm")
     if _jsdom_matches_lock():
-        return ""
-    code, _, err = _run([npm, "ci", "--prefix", str(ROOT), "--no-audit", "--no-fund"], 300)
-    return "" if code == 0 else "npm ci for jsdom failed: " + err.strip()[-300:]
+        return (False, "")
+    code, out, err = _run([npm, "ci", "--prefix", str(ROOT), "--no-audit", "--no-fund"], 300)
+    return (False, "" if code == 0 else "npm ci for jsdom failed (exit %d): %s" % (code, (err or out).strip()[-300:]))
+
+
+def require_jsdom() -> None:
+    """Installs jsdom when needed. Skips without node or npm and raises the npm error when npm ci fails. A test file that
+    runs jsdom itself calls this and never checks for node_modules at import, since a fresh worktree has none yet."""
+    skip, reason = _install_jsdom_or_reason()
+    if skip:
+        raise unittest.SkipTest(reason)
+    if reason:
+        raise AssertionError(reason)
 
 
 class PageScriptCase(unittest.TestCase):
-    """A test class whose tests run page scripts. It skips when they cannot run here."""
+    """A test class whose tests run page scripts. It skips without node or npm and fails when npm ci fails."""
 
     @classmethod
     def setUpClass(cls):
-        reason = _install_jsdom_or_reason()
-        if reason:
-            raise unittest.SkipTest(reason)
+        require_jsdom()
 
 
 def run_page(page: str, test_js: str, routes: dict | None = None, data=None, url: str | None = None):

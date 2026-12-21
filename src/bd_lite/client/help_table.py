@@ -47,6 +47,10 @@ HELP: dict[str, Help] = {
         "hook_json": ("style", "wrap the guide in hook JSON, style is default, cursor or copilot"),
     }),
     "ready": Help("List open issues with no blocking dependencies.", "ready [options]", {**_LIMIT, **_LABEL, **_EXCLUDE}),
+    "blocked": Help("List issues with blocking dependencies.", "blocked [options]", {
+        **_LABEL, **_EXCLUDE, "parent": ("id", "show descendants of this issue"),
+        "label_any": ("labels", "require any of these labels, comma separated or repeated"),
+    }),
     "list": Help("List issues that match the filters.", "list [options]", {
         **_LIMIT, **_LABEL, **_STATUS, **_EXCLUDE, **_TYPE,
         "include_ephemeral": ("", "include ephemeral issues"),
@@ -136,10 +140,22 @@ HELP: dict[str, Help] = {
         "reason": ("text", "add the reason as a comment prefixed with Deferred:"),
     }),
     "undefer": Help("Remove deferral from one or more issues.", "undefer <id> [<id>...]", {}),
+    "delete": Help("Preview or permanently delete issues.", "delete [<id>...] [options]", {
+        "force": ("", "perform the deletion and orphan dependents unless cascading"),
+        "dry_run": ("", "preview without changing any rows"),
+        "cascade": ("", "include all dependent issues, transitively"),
+        "from_file": ("file", "read additional IDs from a file, one per line"),
+    }),
     "dep add": Help("Add a dependency between issues.", "dep add <issue> <depends-on> [--type <type>]", {
         "type": ("type", "dependency type, default blocks"),
     }),
     "dep remove": Help("Remove a dependency between issues.", "dep remove <issue> <depends-on>", {}),
+    "dep tree": Help("Show an issue's dependency tree.", "dep tree <id> [options]", {
+        "max_depth": ("n", "show depths 0 through n minus 1, default 50"),
+        "direction": ("dir", "down, up or both, default down"),
+        "reverse": ("", "show dependents, the same as --direction up"),
+        "show_all_paths": ("", "accepted for compatibility, has no effect"),
+    }),
     "dep list": Help("List issue dependencies.", "dep list <id> [<id>...] [--direction <dir>] [--type <type>]", {
         "direction": ("dir", "down for dependencies, up for dependents, default down"),
         "type": ("type", "show only this dependency type"),

@@ -295,3 +295,16 @@ class NeedsYouViewTest(PageScriptCase):
         </script><script>""", 1)
         result = run_page(html, VIEW_SNAPSHOT + "return snapshot();", routes([*HUMAN, SIGNAL]))
         self.assertEqual(result, {"cards": ["dm-a1", "dm-h1", "dm-h2"], "pressed": "false", "stored": None})
+
+
+class DeletedCardTest(PageScriptCase):
+    def test_a_poll_drops_the_card_the_feed_reports_deleted(self):
+        result = run_page(page(), COLUMNS + r"""
+          const before = columns.open;
+          routes['/api/changes'].body = {seq: 9, issues: [], deleted: ['dm-a2']};
+          await clock.tick(5000);
+          const after = [...$('col-open').querySelectorAll('.card')].map(card => card.dataset.id);
+          return {before, after, counts: $('col-open').textContent};
+        """, routes(RANKED))
+        self.assertEqual(result["before"], ["dm-a1", "dm-a2", "dm-a3"])
+        self.assertEqual(result["after"], ["dm-a1", "dm-a3"])

@@ -680,8 +680,9 @@ async function poll() {
     const query = '?since=' + state.seq + (state.repo ? '&repo=' + encodeURIComponent(state.repo) : '');
     const answer = await getJson('/api/changes' + query);
     if (generation !== state.generation) return;
+    const deleted = answer.deleted || [];
     let extraIds = [];
-    if (answer.issues.length) {
+    if (answer.issues.length || deleted.length) {
       const names = state.repo ? [state.repo] : state.repos.map(repo => repo.name);
       const lists = await Promise.all(names.map(name => getJson(repoPath(name, 'ready') + '?limit=0')));
       if (generation !== state.generation) return;
@@ -689,7 +690,7 @@ async function poll() {
       extraIds = [...new Set([...state.ready, ...ready])].filter(id => state.ready.has(id) !== ready.has(id));
       state.ready = ready;
     }
-    applyChanges(answer.issues, extraIds);
+    applyChanges(answer.issues, extraIds, deleted);
     state.seq = Math.max(state.seq, answer.seq);
     byId('offline').hidden = true;
   } catch (error) {
@@ -705,8 +706,13 @@ async function poll() {
 }
 
 // Redraws only the cards the changes touch, so a card the user looks at does not jump on each poll.
-function applyChanges(changed, extraIds = []) {
+function applyChanges(changed, extraIds = [], deleted = []) {
   const touched = new Set(extraIds);
+  for (const id of deleted) {
+    state.issues.delete(id);
+    state.ready.delete(id);
+    touched.add(id);
+  }
   for (const item of changed) {
     if (state.repo && item.repo !== state.repo) continue;
     state.issues.set(item.id, item);
@@ -720,11 +726,11 @@ function applyChanges(changed, extraIds = []) {
   for (const id of touched) findCard(id)?.remove();
   for (const id of touched) {
     const item = state.issues.get(id);
-    if (shown(item)) placeCard(item);
+    if (item && shown(item)) placeCard(item);
     keepDragging(id);
   }
   updateCounts();
-  if (state.open && touched.has(state.open)) refreshDetail(state.issues.get(state.open));
+  if (state.open && state.issues.has(state.open) && touched.has(state.open)) refreshDetail(state.issues.get(state.open));
 }
 
 function updateBody(ids, set, addLabels = [], removeLabels = []) {

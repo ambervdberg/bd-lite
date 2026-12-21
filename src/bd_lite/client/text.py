@@ -12,8 +12,8 @@ LEGEND = ("Status: ○ open  ◐ in_progress  ● blocked  ✓ closed  ❄ defer
 UNTAGGED_TYPES = ("task", "feature")
 USAGE = f"""bd (bd-lite): a fast bd-compatible tracker
 
-Reads:  ready, list, show, search, query, stale, history, children, comments, dep list, human list, stats, status, count, memories, events export|tail, export, prime, attachment list, attachment get, label list, label list-all
-Writes: create, update, close, reopen, defer, undefer, dep add|remove, label add|remove, comment,
+Reads:  ready, blocked, list, show, search, query, stale, history, children, comments, dep list|tree, human list, stats, status, count, memories, events export|tail, export, prime, attachment list, attachment get, label list, label list-all
+Writes: create, update, close, reopen, defer, undefer, delete, dep add|remove, label add|remove, comment,
         comments add, human respond, remember, forget, import, attach, attachment remove
 Limits: ready, list, search and query take --limit 0 to see all rows.
 Setup:  init [--prefix <prefix>] registers this git repo with bd-lite
@@ -72,6 +72,83 @@ def ready_text(items: list[dict], open_work: bool) -> str:
     lines = "\n".join(issue_line(item) for item in items)
     # Keep "1 issues" to match the beads golden output.
     return f"{lines}\n\n{RULE}\nReady: {len(items)} issues with no active blockers\n\n{LEGEND}"
+
+
+def blocked_text(items: list[dict]) -> str:
+    if not items:
+        return "\n✨ No blocked issues\n\n"
+    lines = "".join(f"[P{item['priority']}] {item['id']}: {item['title']}\n"
+                    f"  Blocked by {item['blocked_by_count']} open dependencies: [{' '.join(item['blocked_by'])}]\n\n"
+                    for item in items)
+    return f"\n🚫 Blocked issues ({len(items)}):\n\n{lines}"
+
+
+def dep_tree_text(items: list[dict], direction: str, max_depth: int = 50) -> str:
+    root = items[0]
+    words = {"down": "dependencies", "up": "dependents", "both": "dependencies or dependents"}
+    if len(items) == 1:
+        return f"\n{root['id']} has no {words[direction]}\n"
+    items = [item for item in items if item["depth"] < max_depth]
+    headers = {"down": "Dependency tree", "up": "Dependent tree", "both": "Full dependency graph"}
+    children = defaultdict(list)
+    for item in items[1:]:
+        children[item["parent_id"]].append(item)
+    blocked = any(item["status"] in ("open", "in_progress") and item["edge_from_parent"] == "blocks"
+                  for item in children[root["id"]])
+    lines = []
+    leads = {root["id"]: ""}
+    for item in items:
+        lead = ""
+        if item["depth"]:
+            parent = item["parent_id"]
+            last = children[parent][-1]["id"] == item["id"]
+            lead = leads[parent] + ("└── " if last else "├── ")
+            leads[item["id"]] = leads[parent] + ("    " if last else "│   ")
+        line = f"{lead}{item['id']}: {item['title']} [P{item['priority']}] ({item['status']})"
+        if item["depth"]:
+            line += f" [{item['edge_from_parent']}]"
+        elif item["status"] == "open":
+            line += " [BLOCKED]" if blocked else " [READY]"
+        lines.append(line)
+    return f"\n🌲 {headers[direction]} for {root['id']}:\n\n" + "\n".join(lines) + "\n\n"
+
+
+def delete_text(done: dict) -> str:
+    ids = done["issue_ids"]
+    single = len(ids) == 1 and not done["cascade"]
+    if done["deleted"]:
+        lines = [f"✓ Deleted {ids[0]}" if single else f"✓ Deleted {len(ids)} issue(s)",
+                 f"  Removed {done['dependencies_removed']} dependency link(s)"]
+        if not single:
+            lines += [f"  Removed {done['labels_removed']} label(s)", f"  Removed {done['events_removed']} event(s)"]
+        lines.append(f"  Updated text references in {done['references_updated']} issue(s)")
+        if not single and done["orphaned_issues"]:
+            lines.append(f"  ⚠ Orphaned {len(done['orphaned_issues'])} issue(s): {', '.join(done['orphaned_issues'])}")
+        return "\n".join(lines) + "\n"
+    lines = ["\n⚠️  DELETE PREVIEW", "\nIssue to delete:" if single else f"\nIssues to delete ({len(ids)}):"]
+    lines += [f"  {item['id']}: {item['title']}" for item in done["issues"]]
+    if done["cascade"]:
+        lines.append("⚠ Cascade mode enabled - will also delete all dependent issues")
+    if single:
+        lines.append(f"\nDependency links to remove: {done['dependencies_removed']}")
+        lines += [f"  {dep['issue_id']} → {dep['depends_on_id']} ({dep['type'] if dep['issue_id'] == ids[0] else 'inbound'})"
+                  for dep in sorted(done["dependencies"], key=lambda dep: dep["issue_id"] != ids[0])]
+        lines.append("\nConnected issues where text references will be updated:")
+        lines += [f"  {item['id']}: {item['title']}" for item in done["references"]] or ["  (none have text references)"]
+    if done["dry_run"] or not single:
+        lines += [f"\nWould delete: {len(ids)} issues",
+                  f"Would remove: {done['dependencies_removed']} dependencies, {done['labels_removed']} labels, {done['events_removed']} events"]
+        if done["orphaned_issues"]:
+            lines.append(f"Would orphan: {len(done['orphaned_issues'])} issues")
+    if done["dry_run"]:
+        lines.append("\n(Dry-run mode - no changes made)")
+    elif single:
+        lines += ["\nThis operation cannot be undone!", f"To proceed, run: bd delete {ids[0]} --force", ""]
+    elif done["cascade"]:
+        lines.append(f"To proceed with cascade deletion, run: bd delete {' '.join(ids)} --cascade --force")
+    else:
+        lines.append(f"To proceed, run: bd delete {' '.join(ids)} --force")
+    return "\n".join(lines) + "\n"
 
 
 def stale_text(items: list[dict], days: int) -> str:

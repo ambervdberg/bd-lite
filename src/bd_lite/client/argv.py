@@ -36,6 +36,8 @@ COMMANDS: dict[str, dict[str, tuple[str, str]]] = {
     "version": {},
     "prime": {"--no-memories": ("no_memories", BOOL), "--hook-json": ("hook_json", OPTIONAL)},
     "ready": {**_LIMIT, **_LABEL, "--exclude-label": ("exclude_label", MULTI)},
+    "blocked": {"--parent": ("parent", VALUE), "--label": ("label", MULTI), "-l": ("label", MULTI),
+                "--label-any": ("label_any", MULTI), "--exclude-label": ("exclude_label", MULTI)},
     "list": {**_LIMIT, **_LABEL, "--status": ("status", MULTI), "-s": ("status", MULTI),
              "--exclude-label": ("exclude_label", MULTI), "--type": ("type", VALUE), "-t": ("type", VALUE),
              "--include-ephemeral": ("include_ephemeral", BOOL), "--ephemeral": ("ephemeral", BOOL), "--all": ("all", BOOL),
@@ -80,8 +82,13 @@ COMMANDS: dict[str, dict[str, tuple[str, str]]] = {
     "reopen": {"--reason": ("reason", VALUE), "-r": ("reason", VALUE)},
     "defer": {"--until": ("until", VALUE), "--reason": ("reason", VALUE), "-r": ("reason", VALUE)},
     "undefer": {},
+    "delete": {"-f": ("force", BOOL), "--force": ("force", BOOL), "--dry-run": ("dry_run", BOOL),
+               "--cascade": ("cascade", BOOL), "--from-file": ("from_file", VALUE)},
     "dep add": {"--type": ("type", VALUE), "-t": ("type", VALUE)},
     "dep remove": {},
+    "dep tree": {"-d": ("max_depth", VALUE), "--max-depth": ("max_depth", VALUE),
+                 "--direction": ("direction", VALUE), "--reverse": ("reverse", BOOL),
+                 "--show-all-paths": ("show_all_paths", BOOL)},
     "dep list": {"--direction": ("direction", VALUE), "--type": ("type", VALUE), "-t": ("type", VALUE)},
     "label list": {},
     "label list-all": {},
@@ -96,7 +103,7 @@ COMMANDS: dict[str, dict[str, tuple[str, str]]] = {
     "dolt remote": {},
     "hooks run": {},
 }
-GROUPS = {"attachment": ("list", "get", "remove"), "comments": ("add",), "human": ("list", "respond"), "dep": ("add", "remove", "list"), "label": ("add", "remove", "list", "list-all"),
+GROUPS = {"attachment": ("list", "get", "remove"), "comments": ("add",), "human": ("list", "respond"), "dep": ("add", "remove", "list", "tree"), "label": ("add", "remove", "list", "list-all"),
           "events": ("export", "tail"), "dolt": ("push", "pull", "remote"),
           "hooks": ("run",)}
 # The usage line of each GROUPS subcommand. The commands raise it on missing args and `bd <group> --help` lists it.

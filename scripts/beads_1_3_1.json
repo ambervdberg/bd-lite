@@ -1,0 +1,543 @@
+{
+  "flags": {
+    "ready": [
+      "--assignee",
+      "--unassigned",
+      "--priority",
+      "--type",
+      "--exclude-type",
+      "--parent",
+      "--label-any",
+      "--sort",
+      "--offset",
+      "--claim",
+      "--explain",
+      "--include-deferred",
+      "--include-ephemeral",
+      "--has-metadata-key",
+      "--metadata-field",
+      "--gated",
+      "--mol",
+      "--mol-type",
+      "--plain",
+      "--pretty"
+    ],
+    "list": [
+      "--priority",
+      "--priority-min",
+      "--priority-max",
+      "--sort",
+      "--reverse",
+      "--offset",
+      "--id",
+      "--title",
+      "--desc-contains",
+      "--notes-contains",
+      "--empty-description",
+      "--no-assignee",
+      "--no-labels",
+      "--no-parent",
+      "--label-pattern",
+      "--label-regex",
+      "--exclude-type",
+      "--created-before",
+      "--closed-before",
+      "--updated-after",
+      "--updated-before",
+      "--defer-after",
+      "--defer-before",
+      "--due-after",
+      "--due-before",
+      "--overdue",
+      "--deferred",
+      "--ready",
+      "--pinned",
+      "--no-pinned",
+      "--has-metadata-key",
+      "--metadata-field",
+      "--spec",
+      "--mol-type",
+      "--wisp-type",
+      "--include-gates",
+      "--include-infra",
+      "--include-templates",
+      "--skip-labels",
+      "--format",
+      "--long",
+      "--flat",
+      "--tree",
+      "--pretty",
+      "--no-pager",
+      "--watch"
+    ],
+    "show": [
+      "--children",
+      "--refs",
+      "--thread",
+      "--include-comments",
+      "--short",
+      "--long",
+      "--id",
+      "--as-of",
+      "--current",
+      "--local-time",
+      "--watch"
+    ],
+    "search": [
+      "--query",
+      "--status",
+      "--type",
+      "--assignee",
+      "--no-assignee",
+      "--label",
+      "--label-any",
+      "--no-labels",
+      "--priority-min",
+      "--priority-max",
+      "--desc-contains",
+      "--notes-contains",
+      "--external-contains",
+      "--empty-description",
+      "--created-after",
+      "--created-before",
+      "--updated-after",
+      "--updated-before",
+      "--closed-after",
+      "--closed-before",
+      "--has-metadata-key",
+      "--metadata-field",
+      "--sort",
+      "--reverse",
+      "--long"
+    ],
+    "query": [
+      "--sort",
+      "--reverse",
+      "--offset",
+      "--long",
+      "--parse-only"
+    ],
+    "count": [
+      "--by-status",
+      "--by-priority",
+      "--by-type",
+      "--by-assignee",
+      "--by-label",
+      "--priority",
+      "--priority-min",
+      "--priority-max",
+      "--id",
+      "--title",
+      "--title-contains",
+      "--desc-contains",
+      "--notes-contains",
+      "--empty-description",
+      "--label-any",
+      "--no-assignee",
+      "--no-labels",
+      "--created-after",
+      "--created-before",
+      "--updated-after",
+      "--updated-before",
+      "--closed-after",
+      "--closed-before",
+      "--include-infra"
+    ],
+    "create": [
+      "--id",
+      "--due",
+      "--defer",
+      "--estimate",
+      "--append-notes",
+      "--dry-run",
+      "--validate",
+      "--force",
+      "--graph",
+      "--repo",
+      "--context",
+      "--skills",
+      "--spec-id",
+      "--mol-type",
+      "--wisp-type",
+      "--waits-for",
+      "--waits-for-gate",
+      "--no-history",
+      "--no-inherit-labels",
+      "--event-actor",
+      "--event-category",
+      "--event-payload",
+      "--event-target"
+    ],
+    "update": [
+      "--append-notes",
+      "--set-labels",
+      "--due",
+      "--defer",
+      "--estimate",
+      "--ephemeral",
+      "--persistent",
+      "--allow-empty-description",
+      "--await-id",
+      "--spec-id",
+      "--session",
+      "--history",
+      "--no-history"
+    ],
+    "close": [
+      "--reason-file",
+      "--suggest-next",
+      "--claim-next",
+      "--continue",
+      "--no-auto",
+      "--session"
+    ],
+    "dep add": [
+      "--blocked-by",
+      "--depends-on",
+      "--file",
+      "--no-cycle-check"
+    ],
+    "import": [
+      "--input",
+      "--dry-run",
+      "--dedup",
+      "--allow-stale"
+    ],
+    "export": [
+      "--include-memories",
+      "--include-infra",
+      "--scrub"
+    ],
+    "history": [
+      "--limit"
+    ],
+    "children": [
+      "--pretty"
+    ],
+    "comments": [
+      "--local-time"
+    ],
+    "comments add": [
+      "--author"
+    ],
+    "human list": [
+      "--status"
+    ],
+    "status": [
+      "--all",
+      "--assigned",
+      "--no-activity"
+    ],
+    "help": [
+      "--all",
+      "--doc",
+      "--list",
+      "--docs-root",
+      "--docs-version"
+    ],
+    "blocked": [
+      "--parent",
+      "--label",
+      "--label-any",
+      "--exclude-label"
+    ],
+    "dep tree": [
+      "--show-all-paths",
+      "--max-depth",
+      "--reverse",
+      "--direction",
+      "--status",
+      "--format",
+      "--max-rows"
+    ],
+    "delete": [
+      "--force",
+      "--from-file",
+      "--dry-run",
+      "--cascade"
+    ]
+  },
+  "flag_notes": {
+    "export": "Here `export --all` adds the memories."
+  },
+  "replacements": [
+    {
+      "beads": "assign <id> <name>",
+      "use": "`update <id> --assignee <name>`"
+    },
+    {
+      "beads": "priority <id> <n>",
+      "use": "`update <id> --priority <n>`"
+    },
+    {
+      "beads": "tag <id> <label>",
+      "use": "`label add <id> <label>`"
+    },
+    {
+      "beads": "link <id1> <id2>",
+      "use": "`dep add <id1> <id2>`"
+    },
+    {
+      "beads": "q \"<title>\"",
+      "use": "`create \"<title>\" --silent`"
+    },
+    {
+      "beads": "worktree",
+      "use": "`git worktree add <path> -b <branch>`"
+    },
+    {
+      "beads": "doctor",
+      "use": "`bd-lite doctor`"
+    },
+    {
+      "beads": "backup",
+      "use": "The nightly backup, see [Backup](../../guides/backup/)"
+    }
+  ],
+  "missing": {
+    "Items": [
+      {
+        "command": "delete"
+      },
+      {
+        "command": "edit"
+      },
+      {
+        "command": "note"
+      },
+      {
+        "command": "create-form"
+      },
+      {
+        "command": "todo"
+      },
+      {
+        "command": "rename"
+      },
+      {
+        "command": "promote"
+      },
+      {
+        "command": "duplicate"
+      },
+      {
+        "command": "supersede"
+      },
+      {
+        "command": "state"
+      },
+      {
+        "command": "set-state"
+      },
+      {
+        "command": "label propagate"
+      },
+      {
+        "command": "human dismiss"
+      },
+      {
+        "command": "human stats"
+      }
+    ],
+    "Views and reports": [
+      {
+        "command": "blocked"
+      },
+      {
+        "command": "epic"
+      },
+      {
+        "command": "graph"
+      },
+      {
+        "command": "dep tree"
+      },
+      {
+        "command": "dep cycles"
+      },
+      {
+        "command": "dep relate"
+      },
+      {
+        "command": "dep unrelate"
+      },
+      {
+        "command": "duplicates"
+      },
+      {
+        "command": "find-duplicates"
+      },
+      {
+        "command": "orphans"
+      },
+      {
+        "command": "lint"
+      },
+      {
+        "command": "diff"
+      },
+      {
+        "command": "statuses"
+      },
+      {
+        "command": "types"
+      },
+      {
+        "command": "info"
+      },
+      {
+        "command": "where"
+      },
+      {
+        "command": "context"
+      },
+      {
+        "command": "audit"
+      },
+      {
+        "command": "metrics"
+      }
+    ],
+    "Workflows": [
+      {
+        "command": "mol"
+      },
+      {
+        "command": "formula"
+      },
+      {
+        "command": "cook"
+      },
+      {
+        "command": "gate"
+      },
+      {
+        "command": "merge-slot"
+      },
+      {
+        "command": "swarm"
+      },
+      {
+        "command": "ship"
+      }
+    ],
+    "Dolt and stored data": [
+      {
+        "command": "dolt",
+        "note": "apart from the three above"
+      },
+      {
+        "command": "branch"
+      },
+      {
+        "command": "vc"
+      },
+      {
+        "command": "federation"
+      },
+      {
+        "command": "compact"
+      },
+      {
+        "command": "flatten"
+      },
+      {
+        "command": "gc"
+      },
+      {
+        "command": "prune"
+      },
+      {
+        "command": "purge"
+      },
+      {
+        "command": "recompute-blocked"
+      },
+      {
+        "command": "restore"
+      },
+      {
+        "command": "migrate"
+      },
+      {
+        "command": "rename-prefix"
+      },
+      {
+        "command": "sql"
+      },
+      {
+        "command": "batch"
+      }
+    ],
+    "Other trackers": [
+      {
+        "command": "github"
+      },
+      {
+        "command": "gitlab"
+      },
+      {
+        "command": "jira"
+      },
+      {
+        "command": "linear"
+      },
+      {
+        "command": "ado"
+      },
+      {
+        "command": "notion"
+      },
+      {
+        "command": "mail"
+      }
+    ],
+    "Setup and config": [
+      {
+        "command": "setup"
+      },
+      {
+        "command": "upgrade"
+      },
+      {
+        "command": "config"
+      },
+      {
+        "command": "kv"
+      },
+      {
+        "command": "recall"
+      },
+      {
+        "command": "rules"
+      },
+      {
+        "command": "repo"
+      },
+      {
+        "command": "admin"
+      },
+      {
+        "command": "bootstrap"
+      },
+      {
+        "command": "onboard"
+      },
+      {
+        "command": "quickstart"
+      },
+      {
+        "command": "init-safety"
+      },
+      {
+        "command": "preflight"
+      },
+      {
+        "command": "ping"
+      },
+      {
+        "command": "completion"
+      }
+    ]
+  }
+}

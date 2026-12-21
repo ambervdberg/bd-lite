@@ -200,6 +200,72 @@ def show(conn: sqlite3.Connection, prefix: str, issue_ids: list[str], *, include
     return found
 
 
+def blocked(conn: sqlite3.Connection, prefix: str, *, parent: str = "", labels=(), labels_any=(),
+            exclude_labels=()) -> list[dict]:
+    blocked_set = blocked_ids(conn, prefix)
+    descendants = set()
+    if parent:
+        todo = [parent]
+        while todo:
+            for row in conn.execute("SELECT issue_id FROM deps WHERE depends_on_id = ? AND type = 'parent-child'",
+                                    (todo.pop(),)).fetchall():
+                if row[0] != parent and row[0] not in descendants:
+                    descendants.add(row[0])
+                    todo.append(row[0])
+    rows = conn.execute("SELECT * FROM issues WHERE prefix = ? AND ephemeral = 0 AND status != 'closed' "
+                        "ORDER BY priority, created_at DESC, rowid DESC", (prefix,)).fetchall()
+    out = []
+    for row in rows:
+        if row["id"] not in blocked_set or (parent and row["id"] not in descendants):
+            continue
+        have = set(issue_json.labels_of(conn, row["id"]))
+        if not set(labels) <= have or (labels_any and not have.intersection(labels_any)) or have.intersection(exclude_labels):
+            continue
+        targets = [r[0] for r in conn.execute(
+            "SELECT d.depends_on_id FROM deps d JOIN issues t ON t.id = d.depends_on_id "
+            "WHERE d.issue_id = ? AND d.type = 'blocks' AND t.status != 'closed' "
+            "ORDER BY d.created_at, d.depends_on_id", (row["id"],))]
+        if not targets:
+            targets = [issue_json.parent_of(conn, row["id"])]
+        out.append({**issue_json.list_item(conn, row), "blocked_by_count": len(targets), "blocked_by": targets})
+    return out
+
+
+def dep_tree(conn: sqlite3.Connection, prefix: str, issue_id: str, *, direction: str = "down",
+             max_depth: int = 50) -> list[dict]:
+    show(conn, prefix, [issue_id])
+    if direction not in ("down", "up", "both"):
+        raise BdError("--direction must be 'down', 'up', or 'both'")
+    if max_depth < 1:
+        raise BdError("--max-depth must be >= 1")
+    visited = set()
+    out = []
+    todo = [(issue_id, 0, "", "")]
+    while todo:
+        node, depth, parent, edge_type = todo.pop()
+        if node in visited:
+            continue
+        row = issue_json.load(conn, node)
+        if row is None:
+            continue
+        visited.add(node)
+        item = {**issue_json.list_item(conn, row), "depth": depth, "parent_id": parent, "truncated": False}
+        if parent:
+            item["edge_from_parent"] = edge_type
+        out.append(item)
+        if depth + 1 >= max_depth:
+            continue
+        edges = []
+        for near, far in (("issue_id", "depends_on_id"), ("depends_on_id", "issue_id")):
+            if (direction == "down" and near != "issue_id") or (direction == "up" and near != "depends_on_id"):
+                continue
+            edges.extend(conn.execute(f"SELECT {far}, type, created_at FROM deps WHERE {near} = ? AND type != 'relates-to'",
+                                      (node,)).fetchall())
+        edges.sort(key=lambda edge: (edge["created_at"], edge[0]))
+        todo.extend((edge[0], depth + 1, node, edge["type"]) for edge in reversed(edges))
+    return out
+
+
 def dep_list(conn: sqlite3.Connection, prefix: str, issue_ids: list[str], *, direction: str = "down",
              dep_type: str = "") -> list[dict]:
     if direction not in ("down", "up"):
@@ -301,10 +367,15 @@ def changes(conn: sqlite3.Connection, since: int, repo_name: str = "", include_e
         sql += " AND r.name = ?"
         params.append(repo_name)
     items = []
+    deleted = []
     for issue_id, name, _ in conn.execute(sql + " GROUP BY e.issue_id, r.name ORDER BY last", params).fetchall():
         row = issue_json.load(conn, issue_id)
+        if row is None:
+            if conn.execute("SELECT 1 FROM events WHERE issue_id = ? AND op = 'deleted'", (issue_id,)).fetchone():
+                deleted.append(issue_id)
+            continue
         # Signals are ephemeral beads, so they come only when asked for, like in the list read.
         if row is not None and (include_ephemeral or not row["ephemeral"]):
             items.append({**issue_json.list_item(conn, row), "repo": name})
     top = conn.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0]
-    return {"seq": max(top, since), "issues": items}
+    return {"seq": max(top, since), "issues": items, "deleted": deleted}

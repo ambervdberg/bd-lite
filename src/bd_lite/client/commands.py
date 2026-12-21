@@ -135,6 +135,67 @@ def cmd_ready(call: Call, ctx: Context) -> Outcome:
 _BRIEF_DROPS = {"description", "design", "acceptance_criteria", "notes"}
 
 
+def cmd_blocked(call: Call, ctx: Context) -> Outcome:
+    flags = call.flags
+    items = ctx.api.get(ctx.path("blocked"), {"parent": flags.get("parent", ""),
+                        "label": _split(flags.get("label")), "label_any": _split(flags.get("label_any")),
+                        "exclude_label": _split(flags.get("exclude_label"))})
+    return Outcome(_json(items) if call.json else text.blocked_text(items))
+
+
+def cmd_dep_tree(call: Call, ctx: Context) -> Outcome:
+    ids = _need(call, 1, GROUP_USAGE["dep tree"])
+    if len(ids) != 1:
+        raise ArgvError(f"usage: bd {GROUP_USAGE['dep tree']}")
+    direction = "up" if call.flags.get("reverse") else call.flags.get("direction", "down")
+    if direction not in ("down", "up", "both"):
+        raise ArgvError("--direction must be 'down', 'up', or 'both'")
+    raw = call.flags.get("max_depth", "50")
+    try:
+        depth = int(raw)
+    except ValueError:
+        raise ArgvError(f"invalid number for --max-depth: {raw}") from None
+    if depth < 1:
+        raise ArgvError("--max-depth must be >= 1")
+    # Text needs one neighbour to distinguish a depth limit from an isolated root.
+    items = ctx.api.get(ctx.path("dep-tree"), {"id": ids[0], "direction": direction,
+                        "max_depth": str(depth if call.json else max(2, depth))})
+    return Outcome(_json(items) if call.json else text.dep_tree_text(items, direction, depth))
+
+
+def cmd_delete(call: Call, ctx: Context) -> Outcome:
+    ids = list(call.args)
+    if call.flags.get("from_file"):
+        ids += [line.strip() for line in _read_file(ctx, call.flags["from_file"]).splitlines()
+                if line.strip() and not line.strip().startswith("#")]
+    if not ids:
+        raise ArgvError("no issue IDs provided")
+    done = ctx.api.post(ctx.path("delete"), {"actor": ctx.actor(), "ids": ids,
+                        "force": bool(call.flags.get("force")), "cascade": bool(call.flags.get("cascade")),
+                        "dry_run": bool(call.flags.get("dry_run"))})
+    ids = done["issue_ids"]
+    if call.json:
+        if not done["deleted"]:
+            data = {"preview": True, "dry_run": done["dry_run"], "issue_ids": ids, "cascade": done["cascade"]}
+            if done.get("error"):
+                data["error"] = done["error"]
+            else:
+                data.update(would_delete=len(ids), would_remove_dependencies=done["dependencies_removed"],
+                            would_remove_labels=done["labels_removed"], would_remove_events=done["events_removed"],
+                            would_orphan=len(done["orphaned_issues"]))
+        elif len(ids) == 1 and not done["cascade"]:
+            data = {"deleted": ids[0], "dependencies_removed": done["dependencies_removed"],
+                    "references_updated": done["references_updated"]}
+        else:
+            data = {"deleted": ids, "deleted_count": len(ids),
+                    **{key: done[key] for key in ("dependencies_removed", "labels_removed", "events_removed",
+                                                 "references_updated", "orphaned_issues")}}
+        output = _json({**data, "schema_version": 1})
+    else:
+        output = text.delete_text(done)
+    return Outcome(output, f"Error: {done['error']}\n" if done.get("error") else "", int(bool(done.get("error"))))
+
+
 def cmd_list(call: Call, ctx: Context) -> Outcome:
     flags = call.flags
     params = {"status": _split(flags.get("status")), "label": _split(flags.get("label")),
@@ -462,14 +523,16 @@ def _spec_from_flags(call: Call, ctx: Context) -> dict:
     return spec
 
 
-def _acceptance_warning(description, acceptance) -> str:
-    if not acceptance and re.search(r"^\s{0,3}#{1,6}\s*acceptance\b", description or "", re.I | re.M):
-        return "Warning: the description holds an Acceptance heading but no --acceptance was given. Pass --acceptance so the item has acceptance criteria.\n"
-    return ""
+def _refuse_acceptance_in_description(description, acceptance, issue_id=None) -> None:
+    if not acceptance and re.search(
+        r"^\s{0,3}(?:#{1,6}\s*)?(?:\*\*|__)?acceptance(?:\s+criteria)?\s*:?\s*(?:\*\*|__)?\s*:?\s*$",
+        description or "", re.I | re.M,
+    ):
+        item = f" for {issue_id}" if issue_id else ""
+        raise ArgvError(f"description holds acceptance criteria{item} but the item has none. Please move the criteria into --acceptance.")
 
 
 def cmd_create(call: Call, ctx: Context) -> Outcome:
-    warning = ""
     from_file = bool(call.flags.get("file"))
     if from_file:
         try:
@@ -479,15 +542,15 @@ def cmd_create(call: Call, ctx: Context) -> Outcome:
     else:
         spec = _spec_from_flags(call, ctx)
         specs = [spec]
-        warning = _acceptance_warning(spec.get("description"), spec.get("acceptance_criteria"))
+        _refuse_acceptance_in_description(spec.get("description"), spec.get("acceptance_criteria"))
     made = ctx.api.post(ctx.path("create"), {"actor": ctx.actor(), "owner": repo_lookup.git_config(ctx.root, "user.email"),
                                              "issues": specs})
     if call.flags.get("silent"):
-        return Outcome("".join(f"{m['id']}\n" for m in made), stderr=warning)
+        return Outcome("".join(f"{m['id']}\n" for m in made))
     if call.json:
         # bd prints a list for -f, and one object with sorted keys plus schema_version otherwise.
-        return Outcome(_json(made) if from_file else _json(dict(sorted({**made[0], "schema_version": 1}.items()))), stderr=warning)
-    return Outcome("".join(text.created_text(m) for m in made), stderr=warning)
+        return Outcome(_json(made) if from_file else _json(dict(sorted({**made[0], "schema_version": 1}.items()))))
+    return Outcome("".join(text.created_text(m) for m in made))
 
 
 def cmd_update(call: Call, ctx: Context) -> Outcome:
@@ -500,7 +563,12 @@ def cmd_update(call: Call, ctx: Context) -> Outcome:
         fields["description"] = _read_body_file(ctx, flags["body_file"])
     if flags.get("design_file"):
         fields["design"] = _read_file(ctx, flags["design_file"])
-    warning = _acceptance_warning(fields.get("description"), fields.get("acceptance_criteria"))
+    if "description" in fields:
+        if "acceptance_criteria" in fields:
+            _refuse_acceptance_in_description(fields["description"], fields["acceptance_criteria"])
+        else:
+            for item in ctx.api.get(ctx.path("show"), {"id": ids}):
+                _refuse_acceptance_in_description(fields["description"], item.get("acceptance_criteria"), item["id"])
     result = ctx.api.post(ctx.path("update"), {
         "actor": ctx.actor(), "ids": ids, "claim": bool(flags.get("claim")), "if_assignee": flags.get("if_assignee"),
         "if_status": flags.get("if_status"), "set": fields, "add_labels": _split(flags.get("add_label")),
@@ -508,8 +576,8 @@ def cmd_update(call: Call, ctx: Context) -> Outcome:
         "unset_metadata": [str(key).strip() for key in flags.get("unset_meta") or []],
         **({"parent": flags["parent"]} if "parent" in flags else {})})
     if call.json:
-        return Outcome(_json(result["updated"]), stderr=warning)
-    return Outcome("".join(f"✓ Updated issue: {u['id']} — {u['title']}\n" for u in result["updated"]), stderr=warning)
+        return Outcome(_json(result["updated"]))
+    return Outcome("".join(f"✓ Updated issue: {u['id']} — {u['title']}\n" for u in result["updated"]))
 
 
 def cmd_close(call: Call, ctx: Context) -> Outcome:
@@ -681,6 +749,7 @@ def cmd_init(call: Call, ctx: Context) -> Outcome:
 
 
 HANDLERS: dict[str, Callable[[Call, Context], Outcome]] = {
+    "blocked": cmd_blocked, "dep tree": cmd_dep_tree, "delete": cmd_delete,
     "ready": cmd_ready, "list": cmd_list, "show": cmd_show, "comments": cmd_comments, "children": cmd_children,
     "search": cmd_search, "human list": cmd_human_list, "stats": cmd_stats, "status": cmd_stats, "count": cmd_count,
     "memories": cmd_memories, "query": cmd_query, "stale": cmd_stale, "history": cmd_history,

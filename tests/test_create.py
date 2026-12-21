@@ -119,71 +119,118 @@ class CreateTest(DbCase):
             self.db.write(lambda c: writes.add_repo(c, "a/b", "x"))
 
 
-class AcceptanceWarningTest(unittest.TestCase):
-    warning = "Warning: the description holds an Acceptance heading but no --acceptance was given. Pass --acceptance so the item has acceptance criteria.\n"
-
+class AcceptanceRefusalTest(unittest.TestCase):
     def setUp(self):
         self.ctx = MagicMock(spec=commands.Context)
         self.ctx.api = MagicMock()
         self.ctx.root = Path(".")
         self.ctx.actor.return_value = "Codex"
+        self.ctx.path.side_effect = lambda action: f"/api/r/gx/{action}"
         self.item = {"id": "gx-abc", "title": "Task", "priority": 2, "status": "open"}
+        self.ctx.api.get.return_value = [self.item]
         owner = patch.object(commands.repo_lookup, "git_config", return_value="codex@example.com")
         owner.start()
         self.addCleanup(owner.stop)
 
-    def run_command(self, command, flags, json=False):
+    def run_command(self, command, flags, json=False, ids=None):
         self.ctx.api.post.reset_mock()
         self.ctx.api.post.return_value = [self.item] if command == "create" else {"updated": [self.item]}
-        call = Call(command, ["Task" if command == "create" else "gx-abc"], flags, json=json)
-        outcome = getattr(commands, f"cmd_{command}")(call, self.ctx)
-        self.assertEqual(outcome.code, 0)
-        self.ctx.api.post.assert_called_once()
-        self.assertTrue(outcome.stdout)
-        return outcome
+        call = Call(command, ["Task"] if command == "create" else ids or ["gx-abc"], flags, json=json)
+        return getattr(commands, f"cmd_{command}")(call, self.ctx)
 
-    def test_warns_in_every_output_mode_and_keeps_writing(self):
+    def assert_refused(self, command, flags, json=False, ids=None, missing_id=None):
+        with self.assertRaisesRegex(commands.ArgvError, r"move.*--acceptance") as caught:
+            self.run_command(command, flags, json=json, ids=ids)
+        if missing_id:
+            self.assertIn(missing_id, str(caught.exception))
+        self.ctx.api.post.assert_not_called()
+
+    def assert_passes(self, command, flags, ids=None):
+        outcome = self.run_command(command, flags, ids=ids)
+        self.assertEqual(outcome.code, 0)
+        self.assertEqual(outcome.stderr, "")
+        self.assertTrue(outcome.stdout)
+        self.ctx.api.post.assert_called_once()
+        return self.ctx.api.post.call_args.args[1]
+
+    def test_refuses_label_shapes_and_case(self):
+        for command in ("create", "update"):
+            for label in ("Acceptance criteria:", "Acceptance:", "## Acceptance", "**Acceptance criteria:**",
+                          "Acceptance", "__Acceptance criteria:__", "**Acceptance**:", "aCcEpTaNcE CrItErIa:"):
+                with self.subTest(command=command, label=label):
+                    self.assert_refused(command, {"description": f"Body\n{label}\n- Must work"},
+                                        missing_id="gx-abc" if command == "update" else None)
+
+    def test_refuses_heading_levels_and_empty_acceptance(self):
+        for command in ("create", "update"):
+            for level in range(1, 7):
+                with self.subTest(command=command, level=level):
+                    self.assert_refused(command, {"description": "Body\n   " + "#" * level + " aCcEpTaNcE criteria",
+                                                  "acceptance": ""})
+
+    def test_refuses_plain_acceptance_label(self):
+        for command in ("create", "update"):
+            with self.subTest(command=command):
+                self.assert_refused(command, {"description": "Change: set ...\n\nAcceptance criteria:\n- The first line ..."})
+
+    def test_refuses_in_every_output_mode(self):
         for command, modes in (("create", ({}, {"silent": True}, {"json": True})),
                                ("update", ({}, {"json": True}))):
             for mode in modes:
                 with self.subTest(command=command, mode=mode):
-                    flags = {"description": "Body\n## Acceptance\nMust work"}
-                    flags.update({key: value for key, value in mode.items() if key != "json"})
-                    outcome = self.run_command(command, flags, json=mode.get("json", False))
-                    self.assertEqual(outcome.stderr, self.warning)
-                    payload = self.ctx.api.post.call_args.args[1]
-                    fields = payload["issues"][0] if command == "create" else payload["set"]
-                    self.assertEqual(fields["description"], flags["description"])
+                    flags = {"description": "## Acceptance", **{k: v for k, v in mode.items() if k != "json"}}
+                    self.assert_refused(command, flags, json=mode.get("json", False))
 
-    def test_body_file_warns(self):
+    def test_body_file_is_refused(self):
         for command in ("create", "update"):
             with self.subTest(command=command), patch.object(commands, "_read_file", return_value="## Acceptance\nWorks") as read:
-                outcome = self.run_command(command, {"body_file": "/tmp/acceptance.md"})
-                self.assertEqual(outcome.stderr, self.warning)
-                read.assert_called_once_with(self.ctx, "/tmp/acceptance.md")
+                self.assert_refused(command, {"body_file": "acceptance.md"})
+                read.assert_called_once_with(self.ctx, "acceptance.md")
 
-    def test_acceptance_suppresses_warning(self):
+    def test_acceptance_flag_passes_without_show(self):
         for command in ("create", "update"):
             with self.subTest(command=command):
-                outcome = self.run_command(command, {"description": "## Acceptance", "acceptance": "Must work"})
-                self.assertEqual(outcome.stderr, "")
+                payload = self.assert_passes(command, {"description": "## Acceptance", "acceptance": "Must work"})
+                fields = payload["issues"][0] if command == "create" else payload["set"]
+                self.assertEqual(fields["acceptance_criteria"], "Must work")
+                self.ctx.api.get.assert_not_called()
 
-    def test_heading_levels_case_and_empty_acceptance(self):
+    def test_non_labels_pass(self):
         for command in ("create", "update"):
-            for level in range(1, 7):
-                with self.subTest(command=command, level=level):
-                    outcome = self.run_command(command, {"description": "Body\n   " + "#" * level + " aCcEpTaNcE criteria", "acceptance": ""})
-                    self.assertEqual(outcome.stderr, self.warning)
-
-    def test_no_heading_has_no_warning(self):
-        for command in ("create", "update"):
-            for description in (None, "", "Acceptance", "Body with ## Acceptance", "## Acceptances", "####### Acceptance", "    ## Acceptance"):
+            for description in (None, "", "A sentence mentioning acceptance criteria.", "Body with ## Acceptance",
+                                "## Acceptances", "####### Acceptance", "    ## Acceptance", "    Acceptance criteria:"):
                 with self.subTest(command=command, description=description):
                     flags = {} if description is None else {"description": description}
-                    self.assertEqual(self.run_command(command, flags).stderr, "")
+                    self.assert_passes(command, flags)
 
-    def test_create_file_path_has_no_warning(self):
+    def test_create_file_path_passes(self):
         with patch.object(commands, "_read_file", return_value="unused"), patch.object(
-            commands, "parse_beads_file", return_value=[{"title": "Task", "description": "## Acceptance"}]
+            commands, "parse_beads_file", return_value=[{"title": "Task", "description": "### Acceptance"}]
         ):
-            self.assertEqual(self.run_command("create", {"file": "items.md"}).stderr, "")
+            self.assert_passes("create", {"file": "items.md"})
+
+    def test_update_with_stored_acceptance_passes(self):
+        self.ctx.api.get.return_value = [{**self.item, "acceptance_criteria": "Must work"}]
+        self.assert_passes("update", {"description": "Acceptance:"})
+        self.ctx.api.get.assert_called_once_with("/api/r/gx/show", {"id": ["gx-abc"]})
+
+    def test_update_checks_each_stored_acceptance(self):
+        ids = ["gx-abc", "gx-def"]
+        for acceptance in (None, ""):
+            with self.subTest(acceptance=acceptance):
+                self.ctx.api.get.reset_mock()
+                self.ctx.api.get.return_value = [{**self.item, "acceptance_criteria": "Must work"},
+                                                 {**self.item, "id": "gx-def", "acceptance_criteria": acceptance}]
+                self.assert_refused("update", {"description": "Acceptance:"}, ids=ids, missing_id="gx-def")
+                self.ctx.api.get.assert_called_once_with("/api/r/gx/show", {"id": ids})
+        self.ctx.api.get.return_value[1]["acceptance_criteria"] = "Also works"
+        self.assert_passes("update", {"description": "Acceptance:"}, ids=ids)
+
+    def test_update_clearing_acceptance_is_refused_without_show(self):
+        self.ctx.api.get.return_value = [{**self.item, "acceptance_criteria": "Must work"}]
+        self.assert_refused("update", {"description": "Acceptance:", "acceptance": ""})
+        self.ctx.api.get.assert_not_called()
+
+    def test_update_without_new_description_skips_check(self):
+        self.assert_passes("update", {"acceptance": ""})
+        self.ctx.api.get.assert_not_called()

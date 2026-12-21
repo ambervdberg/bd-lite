@@ -4,6 +4,19 @@ from bd_lite.client.argv import ArgvError, GroupUsage, Unsupported, parse
 
 
 class ArgvTest(unittest.TestCase):
+    def test_blocked_dep_tree_and_delete_flags(self):
+        self.assertEqual(parse(["blocked", "--parent", "gx-1", "-l", "a,b", "--label", "c",
+                                "--label-any", "x,y", "--exclude-label", "z"]).flags,
+                         {"parent": "gx-1", "label": ["a,b", "c"], "label_any": ["x,y"], "exclude_label": ["z"]})
+        self.assertEqual(parse(["dep", "tree", "gx-1", "-d", "2", "--direction=both", "--reverse",
+                                "--show-all-paths"]).flags,
+                         {"max_depth": "2", "direction": "both", "reverse": True, "show_all_paths": True})
+        self.assertEqual(parse(["delete", "gx-1", "-f", "--cascade", "--dry-run", "--from-file", "ids"]).flags,
+                         {"force": True, "cascade": True, "dry_run": True, "from_file": "ids"})
+        for flag in ("--status", "--format", "--max-rows"):
+            with self.subTest(flag=flag), self.assertRaises(ArgvError):
+                parse(["dep", "tree", "gx-1", flag, "x"])
+
     def test_dolt_sync_compatibility_flags(self):
         self.assertEqual(parse(["dolt", "push", "--force"]).flags, {"force": True})
         self.assertEqual(parse(["dolt", "pull", "--remote", "origin"]).flags, {"remote": "origin"})
@@ -70,7 +83,7 @@ class ArgvTest(unittest.TestCase):
 
     def test_a_group_without_a_known_subcommand_raises_group_usage(self):
         for tokens, group, unknown, help in ((["label", "--help"], "label", "", True), (["label"], "label", "", False),
-                                             (["dep", "tree", "x"], "dep", "tree", False),
+                                             (["dep", "cycles", "x"], "dep", "cycles", False),
                                              (["attachment", "-h"], "attachment", "", True)):
             with self.assertRaises(GroupUsage) as caught:
                 parse(tokens)

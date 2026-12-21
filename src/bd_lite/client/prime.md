@@ -13,6 +13,7 @@
 ## Find work
 
 - `bd ready` lists open issues with no open blockers, priority first.
+- `bd blocked` lists blocked issues and their blockers.
 - `bd show <id>` shows the issue, deps and comments.
 - `bd list --status in_progress` lists claimed work. `bd search <text>` searches titles and text, including closed issues. `--all` is a no-op.
 - `bd query "status=open AND priority<=2"` filters issues.
@@ -33,6 +34,7 @@
 - `bd update <id> --parent <id>` sets or moves parent. `--parent ""` removes it.
 - `bd update <id> --notes "context"` adds notes. Also use `--title`, `--description`, `--acceptance` and `--status` (open, in_progress, blocked, deferred, closed).
 - `bd close <id> --reason "done"` closes one. `bd close <a> <b>` closes several.
+- `bd delete <id>` previews removal. `--force` deletes, `--cascade --force` also deletes dependents. Only a backup brings it back.
 - `bd reopen <id>` reopens. `bd defer <id> --until 2030-01-31` hides until that date. `bd undefer <id>` reopens it now.
 
 ## Deps
@@ -40,6 +42,7 @@
 - `bd dep add <issue> <depends-on>` keeps the first out of `bd ready` until the second closes.
 - `bd dep add <issue> <other> --type discovered-from` links found work without blocking.
 - `bd dep list <id>` lists deps. `bd dep remove <issue> <depends-on>` removes one.
+- `bd dep tree <id>` shows the dependency tree. `--direction up` shows dependents.
 - `bd label list <id>` lists labels. `bd label list-all` counts labels across all items.
 - `bd label add <id> <label>` adds a label. `bd label remove <id> <label>` removes it.
 

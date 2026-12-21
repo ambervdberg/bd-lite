@@ -1,6 +1,7 @@
 """Generate the command support table from the client parser."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -43,6 +44,40 @@ def flags_text(flags: dict, options: dict | None = None) -> str:
     return "<br>".join(
         f"`{', '.join(names)}` ({KINDS[kind]})" + (f" {options[dest][1]}" if options is not None else "")
         for (dest, kind), names in aliases.items()) or "None"
+
+
+def accepted_command(text: str) -> bool:
+    words = []
+    for word in text.split():
+        if word.startswith(("<", '"')):
+            break
+        words.append(word)
+        if len(words) == 2:
+            break
+    return " ".join(words) in COMMANDS or (
+        len(words) == 2 and words[1] in GROUPS.get(words[0], ()))
+
+
+def missing_tables() -> dict[str, str]:
+    reference = json.loads((ROOT / "scripts" / "beads_1_3_1.json").read_text(encoding="utf-8"))
+    flags = ["| Command | Refused flags |", "| --- | --- |"]
+    for command, names in reference["flags"].items():
+        refused = [f"`{flag}`" for flag in names if flag not in COMMANDS.get(command, {}) and flag not in GLOBAL]
+        if refused:
+            note = reference["flag_notes"].get(command, "")
+            details = ", ".join(refused) + (f". {note}" if note else "")
+            flags.append(f"| `{command}` | {details} |")
+    replacements = ["| beads command | Use this |", "| --- | --- |"]
+    for entry in reference["replacements"]:
+        if not accepted_command(entry["beads"]):
+            replacements.append(f"| `{entry['beads']}` | {entry['use']} |")
+    missing = ["| Area | Missing commands |", "| --- | --- |"]
+    for area, entries in reference["missing"].items():
+        commands = [f"`{entry['command']}`" + (f" {entry['note']}" if entry.get("note") else "")
+                    for entry in entries if not accepted_command(entry["command"])]
+        if commands:
+            missing.append(f"| {area} | {', '.join(commands)} |")
+    return {"flags": "\n".join(flags), "replacements": "\n".join(replacements), "missing": "\n".join(missing)}
 
 
 def generate() -> str:
@@ -89,7 +124,10 @@ def generate() -> str:
             command = " ".join(["bd-lite board", name, variant]).rstrip()
             details = BOARD_HELP[name, variant] + (" Flags: " + ", ".join(f"`{flag}`" for flag in flags) if flags else "")
             lines.append(f"| `{command}` | {details} |")
-    return replace_block(DOC.read_text(encoding="utf-8"), "\n".join(lines))
+    text = replace_block(DOC.read_text(encoding="utf-8"), "\n".join(lines))
+    for name, table in missing_tables().items():
+        text = replace_block(text, table, name)
+    return text
 
 
 if __name__ == "__main__":

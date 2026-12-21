@@ -1,12 +1,25 @@
 import threading
+from unittest import mock
 
 from helpers import DbCase
 
-from bd_lite.server import events, issue_json, writes
+from bd_lite.server import delete, events, issue_json, writes
 from bd_lite.server.errors import BdError, NotFound
 
 
 class WritesTest(DbCase):
+    def test_delete_reference_update_failure_rolls_back_the_whole_write(self):
+        target = self.create(labels=["team"])
+        self.create(deps=[target], description=f"See {target}")
+        with self.db.read() as conn:
+            before = list(conn.iterdump())
+        with mock.patch.object(delete.events, "record", side_effect=RuntimeError("reference update failed")):
+            with self.assertRaisesRegex(RuntimeError, "reference update failed"):
+                self.db.write(lambda c: delete.delete_issues(c, "gx", "Claude", [target],
+                                                            force=True, cascade=False, dry_run=False))
+        with self.db.read() as conn:
+            self.assertEqual(list(conn.iterdump()), before)
+
     def row(self, issue_id):
         with self.db.read() as conn:
             return dict(issue_json.load(conn, issue_id))

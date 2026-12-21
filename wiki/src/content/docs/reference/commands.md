@@ -71,6 +71,8 @@ Error: 1 of 1 issues failed to update
 | `create`, `update`, `list` with metadata | bd-lite uses `--meta key=value`, `--meta-file` and `--unset-meta`. The beads flags `--metadata`, `--set-metadata`, `--unset-metadata` and `--metadata-field` are refused. |
 | `events export`, `events tail` | Work without setup. bd 1.3.1 keeps its event journal only when `.beads/config.yaml` has `events-journal: true`. |
 
+`bd blocked` counts only `blocks` and `parent-child` dependencies. Beads also counts `waits-for` and `conditional-blocks`. `bd dep tree` has no `--status`, `--format` or `--max-rows`. `bd delete` also removes attachments, which beads does not have. Its dependents refusal uses a period where beads uses a semicolon.
+
 Global flags differ too. `-C` works and its long form `--directory` is refused. `--quiet`, `--verbose`, `--sandbox` and `--no-daemon` are accepted and change nothing. `--db`, `--readonly`, `--global`, `--profile`, `--dolt-auto-commit` and `--ignore-schema-skew` are refused.
 
 The beads aliases `done`, `new` and `view` are refused. Write `close`, `create` and `show`.
@@ -85,6 +87,7 @@ Error: unknown flag: --priority
 
 These flags are in the beads 1.3.1 reference and are refused here. A command named in neither this table nor the one above takes the same flags in both tools.
 
+<!-- generated:flags:start -->
 | Command | Refused flags |
 | --- | --- |
 | `ready` | `--assignee`, `--unassigned`, `--priority`, `--type`, `--exclude-type`, `--parent`, `--label-any`, `--sort`, `--offset`, `--claim`, `--explain`, `--include-deferred`, `--include-ephemeral`, `--has-metadata-key`, `--metadata-field`, `--gated`, `--mol`, `--mol-type`, `--plain`, `--pretty` |
@@ -106,19 +109,22 @@ These flags are in the beads 1.3.1 reference and are refused here. A command nam
 | `human list` | `--status` |
 | `status` | `--all`, `--assigned`, `--no-activity` |
 | `help` | `--all`, `--doc`, `--list`, `--docs-root`, `--docs-version` |
+| `dep tree` | `--status`, `--format`, `--max-rows` |
+<!-- generated:flags:end -->
 
 ### Commands that are missing
 
 A command bd-lite does not run exits 2:
 
 ```text
-blocked: not supported by bd-lite.
+mail: not supported by bd-lite.
 ```
 
 When a beads `bd` is set as `real_bd` in the client config, the line ends with `Flip to beads if you need it.`
 
 Some of them have a direct replacement:
 
+<!-- generated:replacements:start -->
 | beads command | Use this |
 | --- | --- |
 | `assign <id> <name>` | `update <id> --assignee <name>` |
@@ -129,19 +135,22 @@ Some of them have a direct replacement:
 | `worktree` | `git worktree add <path> -b <branch>` |
 | `doctor` | `bd-lite doctor` |
 | `backup` | The nightly backup, see [Backup](../../guides/backup/) |
+<!-- generated:replacements:end -->
 
 The rest have no replacement:
 
+<!-- generated:missing:start -->
 | Area | Missing commands |
 | --- | --- |
-| Items | `delete`, `edit`, `note`, `create-form`, `todo`, `rename`, `promote`, `duplicate`, `supersede`, `state`, `set-state`, `label propagate`, `human dismiss`, `human stats` |
-| Views and reports | `blocked`, `epic`, `graph`, `dep tree`, `dep cycles`, `dep relate`, `dep unrelate`, `duplicates`, `find-duplicates`, `orphans`, `lint`, `diff`, `statuses`, `types`, `info`, `where`, `context`, `audit`, `metrics` |
+| Items | `edit`, `note`, `create-form`, `todo`, `rename`, `promote`, `duplicate`, `supersede`, `state`, `set-state`, `label propagate`, `human dismiss`, `human stats` |
+| Views and reports | `epic`, `graph`, `dep cycles`, `dep relate`, `dep unrelate`, `duplicates`, `find-duplicates`, `orphans`, `lint`, `diff`, `statuses`, `types`, `info`, `where`, `context`, `audit`, `metrics` |
 | Workflows | `mol`, `formula`, `cook`, `gate`, `merge-slot`, `swarm`, `ship` |
 | Dolt and stored data | `dolt` apart from the three above, `branch`, `vc`, `federation`, `compact`, `flatten`, `gc`, `prune`, `purge`, `recompute-blocked`, `restore`, `migrate`, `rename-prefix`, `sql`, `batch` |
 | Other trackers | `github`, `gitlab`, `jira`, `linear`, `ado`, `notion`, `mail` |
 | Setup and config | `setup`, `upgrade`, `config`, `kv`, `recall`, `rules`, `repo`, `admin`, `bootstrap`, `onboard`, `quickstart`, `init-safety`, `preflight`, `ping`, `completion` |
+<!-- generated:missing:end -->
 
-There is no `delete`. Close an item to get it out of the lists. `bd update <id> --notes` replaces the notes, where the beads `note` command appends to them.
+`bd delete` removes items for good. The [nightly backup](../../guides/backup/) holds the older copy, and [restoring it](../../guides/restore/) is the way back. `bd update <id> --notes` replaces the notes, where the beads `note` command appends to them.
 
 ### Find the calls your agents make
 
@@ -151,7 +160,7 @@ After a switch, the client logs each refused command and flag name. Flag values 
 
 ```text
 unsupported calls (log: /home/you/.bd-lite/unsupported-calls.jsonl):
-  bd blocked: 1 calls, last 2026-12-17 21:57 UTC, in demo
+  bd mail: 1 calls, last 2026-12-17 21:57 UTC, in demo
   bd list --priority: 1 calls, last 2026-12-17 21:57 UTC, in demo
 ```
 
@@ -173,6 +182,7 @@ Global flags work on each command and are listed once, under the table.
 | `version` | Print the client version. | None |
 | `prime` | Print the agent guide and saved memories. | `--no-memories` (no value) omit saved memories from the guide<br>`--hook-json` (optional value with =) wrap the guide in hook JSON, style is default, cursor or copilot |
 | `ready` | List open issues with no blocking dependencies. | `-n, --limit` (value) maximum rows, 0 for all<br>`--label, --labels, -l` (value, repeats) require all of these labels, comma separated or repeated<br>`--exclude-label` (value, repeats) exclude any of these labels, comma separated or repeated |
+| `blocked` | List issues with blocking dependencies. | `--parent` (value) show descendants of this issue<br>`--label, -l` (value, repeats) require all of these labels, comma separated or repeated<br>`--label-any` (value, repeats) require any of these labels, comma separated or repeated<br>`--exclude-label` (value, repeats) exclude any of these labels, comma separated or repeated |
 | `list` | List issues that match the filters. | `-n, --limit` (value) maximum rows, 0 for all<br>`--label, --labels, -l` (value, repeats) require all of these labels, comma separated or repeated<br>`--status, -s` (value, repeats) match these statuses, comma separated or repeated<br>`--exclude-label` (value, repeats) exclude any of these labels, comma separated or repeated<br>`--type, -t` (value) match this issue type<br>`--include-ephemeral` (no value) include ephemeral issues<br>`--ephemeral` (no value) show only ephemeral issues<br>`--all` (no value) include closed issues when no status filter is given<br>`--created-after` (value) show issues created after this date or ISO timestamp<br>`--closed-after` (value) show issues closed after this date or ISO timestamp, use --all to include closed issues<br>`--title-contains` (value) match title text without case sensitivity<br>`--assignee, -a` (value) match this assignee<br>`--parent` (value) show children of this issue<br>`--label-any` (value, repeats) require any of these labels, comma separated or repeated<br>`--external-contains` (value) match text in the external reference, case sensitive<br>`--brief` (no value) omit description, design, acceptance criteria and notes from JSON<br>`--meta` (value, repeats) require a metadata value, may be repeated |
 | `show` | Show one or more issues. | `--include-dependents` (no value) include dependents in JSON, text always includes them<br>`--brief-deps` (no value) accepted for compatibility, has no effect |
 | `attach` | Attach a file of up to 10 MB to an issue. | None |
@@ -201,8 +211,10 @@ Global flags work on each command and are listed once, under the table.
 | `reopen` | Reopen one or more issues. | `--reason, -r` (value) accepted for compatibility, has no effect |
 | `defer` | Defer one or more issues. | `--until` (value) wake at this date or ISO timestamp, omit to defer indefinitely<br>`--reason, -r` (value) add the reason as a comment prefixed with Deferred: |
 | `undefer` | Remove deferral from one or more issues. | None |
+| `delete` | Preview or permanently delete issues. | `-f, --force` (no value) perform the deletion and orphan dependents unless cascading<br>`--dry-run` (no value) preview without changing any rows<br>`--cascade` (no value) include all dependent issues, transitively<br>`--from-file` (value) read additional IDs from a file, one per line |
 | `dep add` | Add a dependency between issues. | `--type, -t` (value) dependency type, default blocks |
 | `dep remove` | Remove a dependency between issues. | None |
+| `dep tree` | Show an issue's dependency tree. | `-d, --max-depth` (value) show depths 0 through n minus 1, default 50<br>`--direction` (value) down, up or both, default down<br>`--reverse` (no value) show dependents, the same as --direction up<br>`--show-all-paths` (no value) accepted for compatibility, has no effect |
 | `dep list` | List issue dependencies. | `--direction` (value) down for dependencies, up for dependents, default down<br>`--type, -t` (value) show only this dependency type |
 | `label list` | List an issue's labels. | None |
 | `label list-all` | Count each label across all repo issues. | None |
@@ -236,7 +248,7 @@ Global flags work on each command and are listed once, under the table.
 - `attachment` runs only its subcommands: `attachment list`, `attachment get`, `attachment remove`.
 - `comments` also runs as a command: `comments add`.
 - `human` runs only its subcommands: `human list`, `human respond`.
-- `dep` runs only its subcommands: `dep add`, `dep remove`, `dep list`.
+- `dep` runs only its subcommands: `dep add`, `dep remove`, `dep list`, `dep tree`.
 - `label` runs only its subcommands: `label add`, `label remove`, `label list`, `label list-all`.
 - `events` runs only its subcommands: `events export`, `events tail`.
 - `dolt` runs only its subcommands: `dolt push`, `dolt pull`, `dolt remote`.

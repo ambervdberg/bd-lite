@@ -1,8 +1,9 @@
+import json
 import re
 import unittest
 from unittest import mock
 
-from bd_lite.client.argv import COMMANDS, GLOBAL
+from bd_lite.client.argv import COMMANDS, GLOBAL, GROUPS, VALUE
 from bd_lite.server.api import ADMIN_WRITES, GET_ROUTES, REPO_READS, REPO_WRITES
 from scripts import gen_api_docs, gen_support
 from scripts.genblock import END, START, replace_block
@@ -45,6 +46,58 @@ class GeneratedDocsTest(unittest.TestCase):
     def test_fake_command_causes_drift(self):
         with mock.patch.dict(COMMANDS, {"fake-command": {}}):
             self.assertNotEqual(gen_support.DOC.read_text(encoding="utf-8"), gen_support.generate())
+
+    def test_accepted_flag_is_removed_from_refused_flags(self):
+        with mock.patch.dict(COMMANDS["ready"], {"--priority": ("limit", VALUE)}):
+            text = gen_support.generate()
+        table = text.split("<!-- generated:flags:start -->")[1].split("<!-- generated:flags:end -->")[0]
+        row = next(line for line in table.splitlines() if line.startswith("| `ready` |"))
+        self.assertNotIn("`--priority`", row)
+        self.assertIn("`--assignee`", row)
+        self.assertNotEqual(gen_support.DOC.read_text(encoding="utf-8"), text)
+
+    def test_accepted_missing_command_is_removed(self):
+        with mock.patch.dict(COMMANDS, {"edit": {}}):
+            text = gen_support.generate()
+        table = text.split("<!-- generated:missing:start -->")[1].split("<!-- generated:missing:end -->")[0]
+        row = next(line for line in table.splitlines() if line.startswith("| Items |"))
+        self.assertNotIn("`edit`", row)
+        self.assertIn("`create-form`", row)
+
+    def test_accepted_group_subcommand_is_removed(self):
+        with mock.patch.dict(GROUPS, {"label": (*GROUPS["label"], "propagate")}):
+            text = gen_support.generate()
+        table = text.split("<!-- generated:missing:start -->")[1].split("<!-- generated:missing:end -->")[0]
+        self.assertNotIn("`label propagate`", table)
+
+    def test_command_matching_uses_leading_words_and_longest_form(self):
+        with mock.patch.dict(COMMANDS, {"assign": {}, "q": {}, "label": {}}):
+            for command in ('assign <id> <name>', 'q "<title>"', 'dep add <id1> <id2>'):
+                with self.subTest(command=command):
+                    self.assertTrue(gen_support.accepted_command(command))
+            self.assertFalse(gen_support.accepted_command("label propagate"))
+            self.assertFalse(gen_support.accepted_command("dolt"))
+            table = gen_support.missing_tables()["replacements"]
+            self.assertNotIn("`assign <id> <name>`", table)
+            self.assertNotIn('`q "<title>"`', table)
+
+    def test_empty_rows_and_their_notes_are_removed(self):
+        reference = json.loads((gen_support.ROOT / "scripts" / "beads_1_3_1.json").read_text(encoding="utf-8"))
+        with mock.patch.dict(GLOBAL, {flag: ("unused", VALUE)
+                                     for names in reference["flags"].values() for flag in names}):
+            self.assertEqual(gen_support.missing_tables()["flags"], "| Command | Refused flags |\n| --- | --- |")
+        with mock.patch.dict(COMMANDS, {"github": {}, "gitlab": {}, "jira": {}, "linear": {},
+                                       "ado": {}, "notion": {}, "mail": {}, "dolt": {}}):
+            table = gen_support.missing_tables()["missing"]
+            self.assertNotIn("| Other trackers |", table)
+            self.assertNotIn("apart from the three above", table)
+
+    def test_beads_flag_reference_has_commands_and_flag_names(self):
+        reference = json.loads((gen_support.ROOT / "scripts" / "beads_1_3_1.json").read_text(encoding="utf-8"))
+        for command, flags in reference["flags"].items():
+            with self.subTest(command=command):
+                self.assertTrue(command.strip())
+                self.assertTrue(all(flag.startswith("-") for flag in flags))
 
     def test_api_headings_keep_placeholders_inside_code(self):
         text = gen_api_docs.DOC.read_text(encoding="utf-8")
@@ -90,6 +143,19 @@ class GeneratedDocsTest(unittest.TestCase):
 
 
 class GeneratedBlockTest(unittest.TestCase):
+    def test_named_blocks_are_independent(self):
+        original = f"{START}\nmain\n{END}\n<!-- generated:flags:start -->\nold\n<!-- generated:flags:end -->\n"
+        expected = original.replace("\nold\n", "\nnew\n")
+        self.assertEqual(replace_block(original, "new", "flags"), expected)
+        self.assertEqual(replace_block(expected, "new", "flags"), expected)
+
+    def test_named_markers_require_one_ordered_pair(self):
+        start, end = "<!-- generated:flags:start -->", "<!-- generated:flags:end -->"
+        for text in ("", start, end, f"{end}\n{start}\n", f"{start}\n{start}\n{end}\n",
+                     f"{start}\n{end}\n{end}\n", f"inline {start}\n{end}\n", f"{start}\ninline {end}\n"):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "marker lines"):
+                replace_block(text, "new", "flags")
+
     def test_replaces_only_the_block(self):
         original = f"Hand-written intro.\n\n{START}\nold\n{END}\n\nHand-written ending.\n"
         expected = f"Hand-written intro.\n\n{START}\nnew\n{END}\n\nHand-written ending.\n"

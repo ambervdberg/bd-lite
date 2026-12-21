@@ -214,7 +214,8 @@ class BuildCase(unittest.TestCase):
 
     def test_build_site_sets_release_only_when_given(self):
         self.locked({}, {})
-        with mock.patch.dict(os.environ, {}, clear=True):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("WIKI_RELEASE", None)
             for release in (None, "0.10.0"):
                 with self.subTest(release=release):
                     run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))

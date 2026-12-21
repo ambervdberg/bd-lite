@@ -4,6 +4,19 @@ All notable changes to this project are recorded here, following Keep a Changelo
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+### Added
+
+- `bd blocked` lists blocked issues and their blockers.
+- `bd dep tree` shows dependency trees in either direction.
+- `bd delete` previews or permanently removes issues, with optional cascading.
+
+### Fixed
+
+- The board drops a deleted item's card without a reload.
+- `bd` refuses a description that holds acceptance criteria without `--acceptance`.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

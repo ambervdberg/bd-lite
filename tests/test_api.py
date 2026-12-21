@@ -46,6 +46,56 @@ class BoardUpgradeApiTest(DbCase):
         get_state.assert_called_once_with()
 
 
+class BlockedTreeDeleteApiTest(DbCase):
+    def request(self, method, action, *, query=None, body=None):
+        response = Api(self.db).handle(method, f"/api/r/repo/{action}", query or {}, {"X-BD-Lite": "1"},
+                                       json.dumps(body).encode() if body is not None else b"")
+        return response.status, json.loads(response.body)
+
+    def test_blocked_filters_and_dep_tree_routes(self):
+        target = self.create()
+        parent = self.create(deps=[target], labels=["team", "ui"])
+        child = self.create(parent=parent)
+        status, items = self.request("GET", "blocked", query={"parent": [parent], "label": ["team,ui"],
+                                                              "label_any": ["ui,other"], "exclude_label": ["skip"]})
+        self.assertEqual(status, 200)
+        self.assertEqual([(i["id"], i["blocked_by"]) for i in items], [(child, [parent])])
+        status, items = self.request("GET", "dep-tree", query={"id": [parent], "direction": ["down"], "max_depth": ["1"]})
+        self.assertEqual(status, 200)
+        self.assertEqual([i["id"] for i in items], [parent])
+        self.assertEqual(self.request("GET", "dep-tree", query={"id": ["gx-absent"]}),
+                         self.request("GET", "show", query={"id": ["gx-absent"]}))
+        for value in ("0", "-1"):
+            status, body = self.request("GET", "dep-tree", query={"id": [parent], "max_depth": [value]})
+            self.assertEqual((status, body["error"]), (400, "--max-depth must be >= 1"))
+
+    def test_delete_validates_types_and_preview_obeys_read_only(self):
+        target = self.create()
+        valid = {"actor": "Claude", "ids": [target], "force": False, "cascade": False, "dry_run": False}
+        for changes in ({"actor": 1}, {"ids": target}, {"ids": [1]}, {"force": "false"},
+                        {"cascade": 1}, {"dry_run": None}):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.request("POST", "delete", body={**valid, **changes})[0], 400)
+        self.db.write(lambda c: writes.set_writable(c, False))
+        self.assertEqual(self.request("POST", "delete", body=valid)[0], 409)
+        with self.db.read() as conn:
+            self.assertEqual(conn.execute("SELECT id FROM issues").fetchone()[0], target)
+
+    def test_delete_preview_is_unchanged_and_real_delete_uses_one_write(self):
+        target = self.create()
+        valid = {"actor": "Claude", "ids": [target], "force": False, "cascade": False, "dry_run": False}
+        with self.db.read() as conn:
+            before = list(conn.iterdump())
+        status, preview = self.request("POST", "delete", body=valid)
+        self.assertEqual((status, preview["deleted"]), (200, False))
+        with self.db.read() as conn:
+            self.assertEqual(list(conn.iterdump()), before)
+        with mock.patch.object(self.db, "write", wraps=self.db.write) as write:
+            status, result = self.request("POST", "delete", body={**valid, "force": True})
+        self.assertEqual((status, result["deleted"]), (200, True))
+        self.assertEqual(write.call_count, 1)
+
+
 class ApiTest(ServerCase):
     def make(self, title="A task", **spec):
         status, body = self.call("POST", "/api/r/repo/create", {"actor": "Claude", "owner": "g@example.com",
