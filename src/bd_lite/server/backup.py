@@ -3,7 +3,7 @@
 The server writes the copy (write_snapshot, behind POST /api/admin/backup) because only the server opens
 tracker.db. The `backup` command asks for it over HTTP, sends the folder to the targets set in backup.env
 and prunes old days. The local copy needs no account. The JSONL lets a repo go back into beads even when
-tracker.db is lost (wiki/src/content/docs/guides/restore.md). Each run writes last-backup.json, which
+tracker.db is lost (RESTORE.md). Each run writes last-backup.json, which
 `bd-lite status` shows, and a failure runs NOTIFY_COMMAND from backup.env, since nobody reads a 03:30 log.
 """
 

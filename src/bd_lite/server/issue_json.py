@@ -12,14 +12,22 @@ BASE_ORDER = ("id", "title", "description", "acceptance_criteria", "design", "no
               "issue_type", "assignee", "owner", "external_ref", "created_at", "created_by", "updated_at",
               "started_at", "closed_at", "close_reason", "defer_until")
 ZERO_TIME = "0001-01-01T00:00:00Z"
+_LAPSED = "status = 'deferred' AND defer_until != '' AND defer_until <= strftime('%Y-%m-%dT%H:%M:%SZ','now')"
+ISSUES = (
+    "(SELECT rowid AS rowid, id, prefix, title, description, acceptance_criteria, design, notes, "
+    f"CASE WHEN {_LAPSED} THEN 'open' ELSE status END AS status, "
+    "priority, issue_type, assignee, owner, external_ref, ephemeral, "
+    f"CASE WHEN {_LAPSED} THEN '' ELSE defer_until END AS defer_until, "
+    "created_at, created_by, updated_at, started_at, closed_at, close_reason, extra, rank, metadata FROM issues)"
+)
 
 
 def load(conn: sqlite3.Connection, issue_id: str) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM issues WHERE id = ?", (issue_id,)).fetchone()
+    return conn.execute(f"SELECT * FROM {ISSUES} WHERE id = ?", (issue_id,)).fetchone()
 
 
 def must_load(conn: sqlite3.Connection, prefix: str, issue_id: str) -> sqlite3.Row:
-    row = conn.execute("SELECT * FROM issues WHERE id = ? AND prefix = ?", (issue_id, prefix)).fetchone()
+    row = conn.execute(f"SELECT * FROM {ISSUES} WHERE id = ? AND prefix = ?", (issue_id, prefix)).fetchone()
     if row is None:
         raise NotFound(issue_id)
     return row

@@ -8,6 +8,14 @@ from bd_lite.server.errors import BdError, NotFound
 
 
 class WritesTest(DbCase):
+    def test_update_if_status_open_accepts_a_lapsed_defer(self):
+        bead = self.create()
+        self.write(lambda c: writes.defer(c, "gx", "Claude", [bead]))
+        self.write(lambda c: c.execute("UPDATE issues SET defer_until = '2000-01-01T00:00:00Z' WHERE id = ?", (bead,)))
+        result = self.write(lambda c: writes.update(c, "gx", "Claude", [bead], if_status="open", fields={"title": "Awake"}))
+        self.assertEqual(result["exit"], 0)
+        self.assertEqual(result["updated"], [{"id": bead, "title": "Awake"}])
+
     def test_delete_reference_update_failure_rolls_back_the_whole_write(self):
         target = self.create(labels=["team"])
         self.create(deps=[target], description=f"See {target}")

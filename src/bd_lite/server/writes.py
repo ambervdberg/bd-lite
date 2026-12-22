@@ -383,7 +383,7 @@ def update(conn: sqlite3.Connection, prefix: str, actor: str, issue_ids: list[st
             raise BdError(f"{parent} cannot be its own parent")
         _dep_target(conn, parent)
     for issue_id in issue_ids:
-        row = conn.execute("SELECT * FROM issues WHERE id = ? AND prefix = ?", (issue_id, prefix)).fetchone()
+        row = conn.execute(f"SELECT * FROM {issue_json.ISSUES} WHERE id = ? AND prefix = ?", (issue_id, prefix)).fetchone()
         if row is None:
             message = NotFound(issue_id).message
             errors.append(f"Error resolving {issue_id}: {message}")

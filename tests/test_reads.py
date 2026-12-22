@@ -1,6 +1,6 @@
 from helpers import DbCase
 
-from bd_lite.server import reads, writes
+from bd_lite.server import issue_json, reads, writes
 from bd_lite.server.errors import BdError
 
 
@@ -151,6 +151,67 @@ class ReadsTest(DbCase):
         woken, = self.read(lambda c: reads.ready(c, "gx", limit=0))
         self.assertEqual((woken["id"], woken["status"]), (later, "open"))
         self.assertNotIn("defer_until", woken)
+
+    def test_issue_source_has_every_table_column_and_rowid(self):
+        with self.db.read() as conn:
+            table_columns = {row[1] for row in conn.execute("PRAGMA table_info(issues)")}
+            source_columns = {column[0] for column in conn.execute(f"SELECT * FROM {issue_json.ISSUES} LIMIT 0").description}
+        self.assertEqual(source_columns, table_columns | {"rowid"})
+
+    def test_lapsed_defer_is_open_in_reads_and_status_filters(self):
+        self.db.write(lambda c: writes.update(c, "gx", "Claude", [self.child], add_labels=("human",)))
+        self.db.write(lambda c: writes.dep(c, "gx", "Claude", op="add", issue_id=self.human, depends_on=self.child))
+        self.db.write(lambda c: c.execute(
+            "UPDATE issues SET defer_until = '2000-01-01T00:00:00Z', updated_at = '2000-01-01T00:00:00Z' WHERE id = ?",
+            (self.child,)))
+        results = [
+            self.read(lambda c: reads.show(c, "gx", [self.child])),
+            self.read(lambda c: reads.list_issues(c, "gx", reads.ListFilter())),
+            self.read(lambda c: reads.list_issues(c, "gx", reads.ListFilter(statuses=("open",)))),
+            self.read(lambda c: reads.query_issues(c, "gx", "status=open")),
+            self.read(lambda c: reads.search(c, "gx", "Child")),
+            self.read(lambda c: reads.human_list(c, "gx")),
+            self.read(lambda c: reads.stale(c, "gx")),
+            self.read(lambda c: reads.blocked(c, "gx")),
+            self.read(lambda c: reads.dep_list(c, "gx", [self.second], direction="up")),
+            self.read(lambda c: reads.dep_tree(c, "gx", self.second, direction="up")),
+        ]
+        for items in results:
+            with self.subTest(items=items):
+                item, = [item for item in items if item["id"] == self.child]
+                self.assertEqual(item["status"], "open")
+                self.assertNotIn("defer_until", item)
+        self.assertEqual(self.read(lambda c: reads.list_issues(c, "gx", reads.ListFilter(statuses=("deferred",)))), [])
+        self.assertEqual(self.read(lambda c: reads.query_issues(c, "gx", "status=deferred")), [])
+        summary = self.read(lambda c: reads.stats(c, "gx"))["summary"]
+        self.assertEqual((summary["open_issues"], summary["deferred_issues"]), (3, 0))
+        shown, = self.read(lambda c: reads.show(c, "gx", [self.second], include_dependents=True))
+        self.assertEqual(shown["dependents"][0]["status"], "open")
+        shown, = self.read(lambda c: reads.show(c, "gx", [self.human]))
+        self.assertEqual(shown["dependencies"][0]["status"], "open")
+        with self.db.read() as conn:
+            stored = conn.execute("SELECT status, defer_until FROM issues WHERE id = ?", (self.child,)).fetchone()
+        self.assertEqual(tuple(stored), ("deferred", "2000-01-01T00:00:00Z"))
+
+    def test_deferred_without_a_date_or_with_a_future_date_stays_deferred(self):
+        for until in ("", "2098-01-01T00:00:00Z"):
+            with self.subTest(until=until):
+                bead = self.create(title="Deferred")
+                self.db.write(lambda c: writes.defer(c, "gx", "Claude", [bead], until=until))
+                shown, = self.read(lambda c: reads.show(c, "gx", [bead]))
+                listed, = [item for item in self.read(lambda c: reads.list_issues(
+                    c, "gx", reads.ListFilter(statuses=("deferred",)))) if item["id"] == bead]
+                for item in (shown, listed):
+                    self.assertEqual(item["status"], "deferred")
+                    self.assertEqual(item.get("defer_until", ""), until)
+                self.assertNotIn(bead, self.ids(self.read(lambda c: reads.ready(c, "gx", limit=0))))
+
+    def test_ready_preserves_open_beads_with_defer_dates(self):
+        for until, expected in (("", True), ("2000-01-01T00:00:00Z", True), ("2098-01-01T00:00:00Z", False)):
+            with self.subTest(until=until):
+                self.db.write(lambda c: c.execute("UPDATE issues SET defer_until = ? WHERE id = ?", (until, self.human)))
+                items = self.read(lambda c: reads.ready(c, "gx", limit=0))
+                self.assertEqual(self.human in self.ids(items), expected)
 
     def test_dep_list_shapes(self):
         down, = self.read(lambda c: reads.dep_list(c, "gx", [self.second]))

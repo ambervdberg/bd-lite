@@ -69,6 +69,12 @@ def _split(values: object) -> list[str]:
     return [part.strip() for value in (values or []) for part in str(value).split(",") if part.strip()]
 
 
+def _statuses(call: Call) -> tuple[list[str], bool]:
+    """The --status values to filter on, and whether `all` asked for every status, closed included."""
+    statuses = _split(call.flags.get("status"))
+    return ([], True) if "all" in statuses else (statuses, False)
+
+
 def _need(call: Call, count: int, usage: str) -> list[str]:
     if len(call.args) < count:
         raise ArgvError(f"usage: bd {usage}")
@@ -198,10 +204,11 @@ def cmd_delete(call: Call, ctx: Context) -> Outcome:
 
 def cmd_list(call: Call, ctx: Context) -> Outcome:
     flags = call.flags
-    params = {"status": _split(flags.get("status")), "label": _split(flags.get("label")),
+    statuses, every_status = _statuses(call)
+    params = {"status": statuses, "label": _split(flags.get("label")),
               "exclude_label": _split(flags.get("exclude_label")), "type": flags.get("type", ""),
               "include_ephemeral": bool(flags.get("include_ephemeral")), "ephemeral": bool(flags.get("ephemeral")),
-              "all": bool(flags.get("all")),
+              "all": bool(flags.get("all")) or every_status,
               "created_after": _when(flags["created_after"]) if flags.get("created_after") else "",
               "closed_after": _when(flags["closed_after"]) if flags.get("closed_after") else "",
               "title_contains": flags.get("title_contains", ""), "assignee": flags.get("assignee", ""),
@@ -302,7 +309,8 @@ def cmd_children(call: Call, ctx: Context) -> Outcome:
 
 def cmd_search(call: Call, ctx: Context) -> Outcome:
     query = " ".join(_need(call, 1, "search <text>"))
-    return _limited_rows(call, ctx, "search", {"q": query, "limit": call.flags.get("limit", "50")},
+    statuses, _ = _statuses(call)  # search covers every status when none is sent
+    return _limited_rows(call, ctx, "search", {"q": query, "status": statuses, "limit": call.flags.get("limit", "50")},
                          _json if call.json else lambda items: text.search_text(query, items))
 
 
@@ -347,7 +355,7 @@ def cmd_count(call: Call, ctx: Context) -> Outcome:
         # A query expression takes the place of the flags. Like bd count, closed beads count too.
         items = ctx.api.get(ctx.path("query"), {"q": " ".join(call.args), "all": True, "limit": "0"})
         return Outcome(_json({"count": len(items)}) if call.json else f"{len(items)}\n")
-    statuses = _split(flags.get("status"))
+    statuses, _ = _statuses(call)
     # Like bd count, no --status counts closed beads too.
     items = ctx.api.get(ctx.path("list"), {"status": statuses, "all": not statuses, "label": _split(flags.get("label")),
                                            "type": flags.get("type", ""), "assignee": flags.get("assignee", ""), "limit": "0"})

@@ -114,7 +114,7 @@ def list_issues(conn: sqlite3.Connection, prefix: str, flt: ListFilter) -> list[
     for key, value in flt.metadata:
         where.append("EXISTS (SELECT 1 FROM json_each(i.metadata) m WHERE m.key = ? AND m.value = ?)")
         params += [key, value]
-    sql = f"SELECT i.* FROM issues i WHERE {' AND '.join(where)}{_ORDER}"
+    sql = f"SELECT i.* FROM {issue_json.ISSUES} i WHERE {' AND '.join(where)}{_ORDER}"
     if flt.limit:
         sql += " LIMIT ?"
         params.append(flt.limit)
@@ -124,7 +124,7 @@ def list_issues(conn: sqlite3.Connection, prefix: str, flt: ListFilter) -> list[
 def query_issues(conn: sqlite3.Connection, prefix: str, expr: str, *, include_closed: bool = False,
                  limit: int = 50) -> list[dict]:
     where = query.parse(expr)
-    sql = f"SELECT i.* FROM issues i WHERE i.prefix = ? AND i.ephemeral = 0 AND ({where.sql})"
+    sql = f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.ephemeral = 0 AND ({where.sql})"
     # Like bd query, closed beads stay out unless asked for, and asking for a status counts as asking.
     if not include_closed and not where.names_status:
         sql += " AND i.status != 'closed'"
@@ -143,7 +143,7 @@ def stale(conn: sqlite3.Connection, prefix: str, *, days: int = 30, statuses: tu
     except OverflowError:
         raise BdError(f"invalid number for --days: {days} is too large") from None
     # Oldest first, like bd stale, so the most forgotten bead leads.
-    sql = (f"SELECT i.* FROM issues i WHERE i.prefix = ? AND i.ephemeral = 0 AND i.status IN ({_marks(statuses)}) "
+    sql = (f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.ephemeral = 0 AND i.status IN ({_marks(statuses)}) "
            "AND i.updated_at < ? ORDER BY i.updated_at, i.rowid")
     params: list = [prefix, *statuses, cutoff]
     if limit:
@@ -155,8 +155,8 @@ def stale(conn: sqlite3.Connection, prefix: str, *, days: int = 30, statuses: tu
 def ready(conn: sqlite3.Connection, prefix: str, *, exclude_labels=(), labels=(), limit: int = 10) -> list[dict]:
     blocked = blocked_ids(conn, prefix)
     # bd's ready list is oldest first within a priority, unlike list. A deferred bead whose date passed is ready again.
-    rows = conn.execute("SELECT i.* FROM issues i WHERE i.prefix = ? AND i.ephemeral = 0 "
-                        "AND (i.status = 'open' OR (i.status = 'deferred' AND i.defer_until != '')) "
+    rows = conn.execute(f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.ephemeral = 0 "
+                        "AND i.status = 'open' "
                         "AND (i.defer_until = '' OR i.defer_until <= ?) ORDER BY i.priority, i.rank IS NULL, i.rank, i.created_at, i.rowid",
                         (prefix, clock.now())).fetchall()
     out = []
@@ -167,11 +167,6 @@ def ready(conn: sqlite3.Connection, prefix: str, *, exclude_labels=(), labels=()
         if have & set(exclude_labels) or not set(labels) <= have:
             continue
         item = issue_json.list_item(conn, row)
-        if row["status"] == "deferred":
-            # bd shows a woken bead as open with no date.
-            # shortcut: only ready shows the wake, list and show keep it deferred. Store the wake when an agent needs that.
-            item["status"] = "open"
-            item.pop("defer_until", None)
         out.append(item)
         if limit and len(out) >= limit:
             break
@@ -181,7 +176,7 @@ def ready(conn: sqlite3.Connection, prefix: str, *, exclude_labels=(), labels=()
 def show(conn: sqlite3.Connection, prefix: str, issue_ids: list[str], *, include_dependents: bool = False) -> list[dict]:
     found, missing = [], []
     for issue_id in issue_ids:
-        row = conn.execute("SELECT * FROM issues WHERE id = ? AND prefix = ?", (issue_id, prefix)).fetchone()
+        row = conn.execute(f"SELECT * FROM {issue_json.ISSUES} WHERE id = ? AND prefix = ?", (issue_id, prefix)).fetchone()
         if row is None:
             missing.append(issue_id)
         else:
@@ -212,7 +207,7 @@ def blocked(conn: sqlite3.Connection, prefix: str, *, parent: str = "", labels=(
                 if row[0] != parent and row[0] not in descendants:
                     descendants.add(row[0])
                     todo.append(row[0])
-    rows = conn.execute("SELECT * FROM issues WHERE prefix = ? AND ephemeral = 0 AND status != 'closed' "
+    rows = conn.execute(f"SELECT * FROM {issue_json.ISSUES} WHERE prefix = ? AND ephemeral = 0 AND status != 'closed' "
                         "ORDER BY priority, created_at DESC, rowid DESC", (prefix,)).fetchall()
     out = []
     for row in rows:
@@ -303,10 +298,15 @@ def children(conn: sqlite3.Connection, prefix: str, issue_id: str) -> list[dict]
     return list_issues(conn, prefix, ListFilter(all=True, include_ephemeral=True, parent=issue_id, limit=0))
 
 
-def search(conn: sqlite3.Connection, prefix: str, query: str, *, limit: int = 50) -> list[dict]:
-    sql = (f"SELECT i.* FROM issues i WHERE i.prefix = ? AND i.ephemeral = 0 AND (instr(lower(i.title), lower(?)) > 0 "
-           f"OR instr(lower(i.description), lower(?)) > 0 OR instr(lower(i.id), lower(?)) > 0){_ORDER}")
+def search(conn: sqlite3.Connection, prefix: str, query: str, *, statuses: tuple[str, ...] = (),
+           limit: int = 50) -> list[dict]:
+    sql = (f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.ephemeral = 0 AND (instr(lower(i.title), lower(?)) > 0 "
+           f"OR instr(lower(i.description), lower(?)) > 0 OR instr(lower(i.id), lower(?)) > 0)")
     params: list = [prefix, query, query, query]
+    if statuses:
+        sql += f" AND i.status IN ({_marks(statuses)})"
+        params += statuses
+    sql += _ORDER
     if limit:
         sql += " LIMIT ?"
         params.append(limit)
@@ -316,7 +316,7 @@ def search(conn: sqlite3.Connection, prefix: str, query: str, *, limit: int = 50
 
 
 def human_list(conn: sqlite3.Connection, prefix: str) -> list[dict] | None:
-    rows = conn.execute(f"SELECT i.* FROM issues i WHERE i.prefix = ? AND i.status != 'closed' AND EXISTS "
+    rows = conn.execute(f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.status != 'closed' AND EXISTS "
                         f"(SELECT 1 FROM labels l WHERE l.issue_id = i.id AND l.label = 'human'){_ORDER}", (prefix,)).fetchall()
     # bd prints null, not [], when the queue is empty.
     return [issue_json.base_dict(conn, row) for row in rows] or None
@@ -333,7 +333,7 @@ def _go_number(value: float) -> float | int:
 
 
 def stats(conn: sqlite3.Connection, prefix: str) -> dict:
-    rows = conn.execute("SELECT id, status, created_at, closed_at FROM issues WHERE prefix = ? AND ephemeral = 0",
+    rows = conn.execute(f"SELECT id, status, created_at, closed_at FROM {issue_json.ISSUES} WHERE prefix = ? AND ephemeral = 0",
                         (prefix,)).fetchall()
     by_status = Counter(row["status"] for row in rows)
     blocked = blocked_ids(conn, prefix)

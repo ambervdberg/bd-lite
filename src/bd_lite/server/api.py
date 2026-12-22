@@ -161,7 +161,7 @@ def _read_children(conn, prefix, q):
 
 
 def _read_search(conn, prefix, q):
-    return reads.search(conn, prefix, _one(q, "q"), limit=_int(q, "limit", 50))
+    return reads.search(conn, prefix, _one(q, "q"), statuses=tuple(_many(q, "status")), limit=_int(q, "limit", 50))
 
 
 def _read_human(conn, prefix, q):

@@ -4,6 +4,16 @@ All notable changes to this project are recorded here, following Keep a Changelo
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
+### Added
+
+- `bd search` takes `--status` and `all`, and `bd list` and `bd count` take the `all` status filter.
+
+### Fixed
+
+- An issue whose defer date has passed reads as open everywhere.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

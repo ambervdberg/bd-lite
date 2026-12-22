@@ -12,6 +12,7 @@ class Help(NamedTuple):
 _LIMIT = {"limit": ("count", "maximum rows, 0 for all")}
 _LABEL = {"label": ("labels", "require all of these labels, comma separated or repeated")}
 _STATUS = {"status": ("statuses", "match these statuses, comma separated or repeated")}
+_STATUS_OR_ALL = {"status": ("statuses", _STATUS["status"][1] + ", all means every status, closed included")}
 _TYPE = {"type": ("type", "match this issue type")}
 _ASSIGNEE = {"assignee": ("name", "match this assignee")}
 _EXCLUDE = {"exclude_label": ("labels", "exclude any of these labels, comma separated or repeated")}
@@ -52,7 +53,7 @@ HELP: dict[str, Help] = {
         "label_any": ("labels", "require any of these labels, comma separated or repeated"),
     }),
     "list": Help("List issues that match the filters.", "list [options]", {
-        **_LIMIT, **_LABEL, **_STATUS, **_EXCLUDE, **_TYPE,
+        **_LIMIT, **_LABEL, **_STATUS_OR_ALL, **_EXCLUDE, **_TYPE,
         "include_ephemeral": ("", "include ephemeral issues"),
         "ephemeral": ("", "show only ephemeral issues"),
         "all": ("", "include closed issues when no status filter is given"),
@@ -78,7 +79,7 @@ HELP: dict[str, Help] = {
     }),
     "attachment remove": Help("Remove an attached file.", "attachment remove <id> <name>", {}),
     "search": Help("Search issue titles and descriptions, including closed issues.", "search <text> [options]", {
-        **_LIMIT, "all": ("", "accepted for compatibility, search already includes closed issues"),
+        **_LIMIT, **_STATUS_OR_ALL, "all": ("", "accepted for compatibility, search already includes closed issues"),
     }),
     "query": Help("Find issues using a query expression.", 'query "<expr>" [options]', {
         **_LIMIT, "all": ("", "include closed issues"),
@@ -98,7 +99,7 @@ HELP: dict[str, Help] = {
     "stats": Help("Show repo issue totals.", "stats", {}),
     "status": Help("Show repo issue totals.", "status", {}),
     "count": Help("Count matching issues, including closed issues by default. A query expression takes precedence over filters.", 'count ["<expr>"] [options]', {
-        **_LABEL, **_STATUS, **_TYPE, **_ASSIGNEE,
+        **_LABEL, **_STATUS_OR_ALL, **_TYPE, **_ASSIGNEE,
     }),
     "memories": Help("List saved memories, optionally matching text.", "memories [<text>...]", {}),
     "remember": Help("Save a repo memory.", 'remember "text" [options]', {"key": ("key", "use this memory key instead of generating one")}),

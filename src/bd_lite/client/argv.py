@@ -52,7 +52,7 @@ COMMANDS: dict[str, dict[str, tuple[str, str]]] = {
     "attachment get": {"--out": ("out", VALUE), "--force": ("force", BOOL)},
     "attachment remove": {},
     # Search spans closed issues already, so --all is accepted for parity with bd list and has no effect.
-    "search": {**_LIMIT, "--all": ("all", BOOL), "-a": ("all", BOOL)},
+    "search": {**_LIMIT, "--status": ("status", MULTI), "-s": ("status", MULTI), "--all": ("all", BOOL), "-a": ("all", BOOL)},
     "query": {**_LIMIT, "--all": ("all", BOOL), "-a": ("all", BOOL)},
     "stale": {**_LIMIT, "--days": ("days", VALUE), "-d": ("days", VALUE), "--status": ("status", MULTI),
               "-s": ("status", MULTI)},
