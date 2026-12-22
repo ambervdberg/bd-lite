@@ -82,7 +82,7 @@ Branches start from `develop` and are named `feat/`, `fix/`, `chore/` or `docs/`
 
 ## Wiki
 
-The dashboard serves the wiki built from the tip of `main` on the public repo and shows `Latest release: x.y.z` at the top of the sidebar, read from `pyproject.toml` on that commit. A docs change appears once it is on public main. The server checks for a new commit every 10 minutes. When the fetch fails it keeps the last site, and with no site yet it builds the newest local release tag.
+The wiki source, its build scripts and their tests are not in the public repo. The dashboard serves the wiki built from the commit of the last wiki publish and shows `Latest release: x.y.z` at the top of the sidebar, read from `pyproject.toml` on that commit. A docs change appears after a docs publish or a release. The server checks every 10 minutes. When the check fails it keeps the last site, and with no site yet it builds the newest local release tag.
 
 The wiki is an Astro Starlight site in `wiki/`, with its pages in `wiki/src/content/docs` and its sidebar in `wiki/sidebar.json`. Use the Node version selected by `.nvmrc` (`nvm use` if you use nvm). From the repo root, install, build and preview:
 

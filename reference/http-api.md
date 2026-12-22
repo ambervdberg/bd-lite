@@ -247,7 +247,7 @@ Answer: Array of rules, ordered by `label` and `key`.
 
 Stability: **stable**.
 
-Request: Query: `q`, `limit` default 50. Searches title, description and ID without case sensitivity, including closed issues and excluding ephemeral issues.
+Request: Query: `q`, repeated `status`, `limit` default 50. Searches title, description and ID without case sensitivity, excluding ephemeral issues. Without `status` it includes each status, closed included.
 
 Answer: Array of list issues without `dependencies`.
 
