@@ -4,6 +4,20 @@ All notable changes to this project are recorded here, following Keep a Changelo
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-25
+
+### Added
+
+- `bd-lite load-repo` replaces one repo with the items of its backup JSONL file.
+- `bd-lite rename-repo` renames a registered repo and keeps its prefix and data.
+- `bd search` also matches comments and close reasons.
+- `bd show` accepts `--include-comments`.
+- `bd create` accepts `--label` as well as `--labels`.
+
+### Fixed
+
+- `bd attach` help names the allowed file types.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

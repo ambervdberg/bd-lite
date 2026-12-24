@@ -10,5 +10,6 @@ wiki/node_modules/
 wiki/dist/
 wiki/dist.new/
 wiki/dist.log
+wiki/preview/
 wiki/.astro/
 wiki/.export-tmp/

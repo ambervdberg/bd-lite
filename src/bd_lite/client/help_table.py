@@ -2,6 +2,8 @@
 
 from typing import NamedTuple
 
+from ..attachment_types import ALLOWED_TYPES
+
 
 class Help(NamedTuple):
     summary: str
@@ -70,15 +72,16 @@ HELP: dict[str, Help] = {
     "show": Help("Show one or more issues.", "show <id> [<id>...] [options]", {
         "include_dependents": ("", "include dependents in JSON, text always includes them"),
         "brief_deps": ("", "accepted for compatibility, has no effect"),
+        "include_comments": ("", "include comments in JSON, text always includes them"),
     }),
-    "attach": Help("Attach a file of up to 10 MB to an issue.", "attach <id> <file>", {}),
+    "attach": Help(f"Attach a file of up to 10 MB to an issue. Allowed: {ALLOWED_TYPES}.", "attach <id> <file>", {}),
     "attachment list": Help("List files attached to an issue.", "attachment list <id>", {}),
     "attachment get": Help("Save an attached file.", "attachment get <id> <name> [--out <path>] [--force]", {
         "out": ("path", "save here instead of using the attachment name"),
         "force": ("", "overwrite an existing file"),
     }),
     "attachment remove": Help("Remove an attached file.", "attachment remove <id> <name>", {}),
-    "search": Help("Search issue titles and descriptions, including closed issues.", "search <text> [options]", {
+    "search": Help("Search titles, descriptions, IDs, comments and close reasons, including closed issues.", "search <text> [options]", {
         **_LIMIT, **_STATUS_OR_ALL, "all": ("", "accepted for compatibility, search already includes closed issues"),
     }),
     "query": Help("Find issues using a query expression.", 'query "<expr>" [options]', {

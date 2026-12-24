@@ -4,21 +4,11 @@ import sqlite3
 import unicodedata
 from pathlib import PurePath
 
+from ..attachment_types import ALLOWED_TYPES, EXTENSIONS, MARKDOWN
 from . import clock, events, issue_json
 from .errors import BdError
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
-MARKDOWN = "text/markdown"
-EXTENSIONS = {
-    "image/png": ("PNG", (".png",)),
-    "image/jpeg": ("JPEG", (".jpg", ".jpeg")),
-    "image/gif": ("GIF", (".gif",)),
-    "image/webp": ("WebP", (".webp",)),
-    "application/pdf": ("PDF", (".pdf",)),
-    MARKDOWN: ("Markdown", (".md",)),
-}
-
-
 def detect_type(data: bytes, name: str) -> str | None:
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -58,7 +48,7 @@ def insert(conn: sqlite3.Connection, prefix: str, actor: str, issue_id: str, nam
         raise BdError(f"file is {size / (1024 * 1024):.1f} MB, the cap is 10 MB", status=413)
     content_type = detect_type(data, name)
     if content_type is None:
-        raise BdError(f'unknown file type for "{name}": only PNG, JPEG, WebP, GIF, PDF and UTF-8 Markdown (.md) are allowed', status=415)
+        raise BdError(f'unknown file type for "{name}": only {ALLOWED_TYPES} are allowed', status=415)
     label, extensions = EXTENSIONS[content_type]
     if PurePath(name).suffix.lower() not in extensions:
         raise BdError(f'file name "{name}" does not match its content ({label})', status=415)

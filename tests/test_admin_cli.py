@@ -9,7 +9,8 @@ from unittest import mock
 from helpers import ClientCase, TempHomeCase
 
 from bd_lite.admin import bd_path, cli, setup_find
-from bd_lite.client import settings
+from bd_lite.client import modes, settings
+from bd_lite.server import reads, writes
 
 
 class UpdateCheckCliTest(TempHomeCase):
@@ -129,6 +130,34 @@ class AdminCliTest(ClientCase):
         help_text = " ".join(out.getvalue().split())
         self.assertIn("Refuses while the repo still has issues", help_text)
         self.assertIn("--force removes the repo together with its issues", help_text)
+
+    def test_rename_repo_keeps_the_data_under_the_new_name(self):
+        bead = self.create()
+        self.run_cli("rule", "set", "repo", "--label", "x", "--key", "k")
+        self.server.api.db.write(lambda c: writes.set_modes(c, {"repo": "beads"}, None))
+        rules, _ = self.run_cli("rule", "list", "repo")
+        out, code = self.run_cli("rename-repo", "repo", "moved")
+        self.assertEqual((json.loads(out), code), ({"name": "moved", "prefix": "gx"}, 0))
+        self.assertEqual(self.run_cli("rule", "list", "moved")[0], rules)
+        self.assertEqual(modes.read_cache()["repos"], {"moved": "beads"})
+        with self.server.api.db.read() as conn:
+            self.assertEqual(reads.prefix_of(conn, "moved"), "gx")
+            self.assertEqual([r[0] for r in conn.execute("SELECT id FROM issues WHERE prefix = 'gx'")], [bead])
+
+    def test_rename_repo_refusals_change_nothing(self):
+        self.run_cli("add-repo", "other", "ot")
+        for old, new in (("nope", "moved"), ("repo", "other"), ("repo", "repo"), ("repo", "a/b"), ("repo", "")):
+            with self.subTest(old=old, new=new), mock.patch.object(cli.console, "err"):
+                self.assertEqual(self.run_cli("rename-repo", old, new), ("", 1))
+                with self.server.api.db.read() as conn:
+                    self.assertEqual([r["name"] for r in reads.repos(conn)], ["other", "repo"])
+
+    def test_rename_repo_is_blocked_during_a_tracker_switch(self):
+        self.server.api.db.write(lambda c: writes.set_setting(c, writes.TRACKER_SWITCH, '{"id": "s"}'))
+        with mock.patch.object(cli.console, "err"):
+            self.assertEqual(self.run_cli("rename-repo", "repo", "moved"), ("", 1))
+        with self.server.api.db.read() as conn:
+            self.assertEqual([r["name"] for r in reads.repos(conn)], ["repo"])
 
     def test_api_error_prints_the_error_and_returns_its_exit_code(self):
         err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")

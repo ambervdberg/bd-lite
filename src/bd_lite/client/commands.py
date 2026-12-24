@@ -228,9 +228,16 @@ def cmd_show(call: Call, ctx: Context) -> Outcome:
     ids = _need(call, 1, "show <id> [<id>...]")
     # Text needs the dependents for its BLOCKS part, JSON shows them only when asked, like bd.
     items = ctx.api.get(ctx.path("show"), {"id": ids, "include_dependents": bool(call.flags.get("include_dependents")) or not call.json})
+    def comments(item: dict) -> list[dict]:
+        return ctx.api.get(ctx.path("comments"), {"id": item["id"]})
+
     if call.json:
+        if call.flags.get("include_comments"):
+            for item in items:
+                item["comments"] = comments(item)
+                item.pop("comments_omitted", None)
         return Outcome(_json(items))
-    return Outcome("\n".join(text.show_text(item, ctx.api.get(ctx.path("comments"), {"id": item["id"]})) for item in items))
+    return Outcome("\n".join(text.show_text(item, comments(item)) for item in items))
 
 
 def cmd_attach(call: Call, ctx: Context) -> Outcome:

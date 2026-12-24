@@ -108,6 +108,37 @@ class ReadsTest(DbCase):
         self.assertEqual((self.ids(children), children[0]["parent"]), ([self.child], self.second))
         self.assertEqual(self.ids(self.read(lambda c: reads.search(c, "gx", "task"))), [self.first, self.second])
 
+    def found(self, text, **kwargs):
+        return self.ids(self.read(lambda c: reads.search(c, "gx", text, **kwargs)))
+
+    def comment(self, issue_id, text):
+        self.db.write(lambda c: writes.comment(c, "gx", "Claude", issue_id, text))
+
+    def close(self, issue_id, reason):
+        self.db.write(lambda c: writes.close(c, "gx", "Claude", [issue_id], reason=reason, force=True))
+
+    def test_search_reads_comments_once_per_issue(self):
+        self.comment(self.first, "Wrote MODES.json")
+        self.comment(self.first, "modes.json again")
+        self.assertEqual(self.found("modes.json"), [self.first])
+
+    def test_search_reads_close_reason_and_hash_number(self):
+        self.close(self.human, "Merged in PR 1229")
+        for text in ("pr 1229", "1229", "#1229"):
+            self.assertEqual(self.found(text), [self.human], text)
+        # Only a query of # and digits drops the #.
+        self.assertEqual(self.found("PR #1229"), [])
+
+    def test_search_ranks_title_and_description_before_comment_and_reason(self):
+        # human and first sort before second, so only the rank can put second on top.
+        self.close(self.human, "needle")
+        self.comment(self.first, "needle")
+        self.db.write(lambda c: writes.update(c, "gx", "Claude", [self.second], fields={"description": "needle"}))
+        titled = self.create(title="Needle", priority=4)
+        self.assertEqual(self.found("needle"), [self.second, titled, self.first, self.human])
+        self.assertEqual(self.found("needle", limit=2), [self.second, titled])
+        self.assertEqual(self.found("needle", statuses=("closed",)), [self.human])
+
     def test_human_list_is_none_when_empty(self):
         self.assertEqual(self.ids(self.read(lambda c: reads.human_list(c, "gx"))), [self.human])
         self.assertNotIn("dependency_count", self.read(lambda c: reads.human_list(c, "gx"))[0])

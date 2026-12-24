@@ -34,6 +34,22 @@ class ClientListsTest(ClientCase):
             for group in ("attachment", "label"):
                 self.assertEqual(self.bd(group, "list", "gx-missing", *flags), expected)
 
+    def test_show_include_comments(self):
+        first, second = self.create(), self.create()
+        self.db.write(lambda c: writes.comment(c, "gx", "Claude", first, "hi"))
+        plain_text = self.bd("show", first, second)
+        self.assertEqual(self.bd("show", first, second, "--include-comments"), plain_text)
+        plain = json.loads(self.bd("show", first, second, "--json")[0])
+        self.assertTrue(plain[0]["comments_omitted"])
+        self.assertNotIn("comments", plain[0])
+        out, err, code = self.bd("show", first, second, "--json", "--include-comments")
+        self.assertEqual((err, code), ("", 0))
+        for item in plain:
+            item.pop("comments_omitted", None)
+            item["comments"] = json.loads(self.bd("comments", item["id"], "--json")[0])
+        self.assertEqual(json.loads(out), plain)
+        self.assertEqual([len(item["comments"]) for item in plain], [1, 0])
+
     def test_label_list_sorted_and_empty(self):
         issue = self.create(labels=["zebra", "alpha"])
         self.assertEqual(self.bd("label", "list", issue), ("alpha\nzebra\n", "", 0))

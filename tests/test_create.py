@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from helpers import DbCase
+from helpers import ClientCase, DbCase
 
 from bd_lite.client import commands
 from bd_lite.client.argv import Call
@@ -234,3 +234,15 @@ class AcceptanceRefusalTest(unittest.TestCase):
     def test_update_without_new_description_skips_check(self):
         self.assert_passes("update", {"acceptance": ""})
         self.ctx.api.get.assert_not_called()
+
+
+class CreateLabelAliasTest(ClientCase):
+    def test_label_and_labels_add_the_same_labels(self):
+        for flags, expected in (
+            (("--label", "a", "--label", "b,c"), ["a", "b", "c"]),
+            (("--label=a", "--labels", "b", "-l", "c"), ["a", "b", "c"]),
+            (("--labels", "a,b", "-l", "c"), ["a", "b", "c"]),
+        ):
+            out, err, code = self.bd("create", "Task", *flags, "--json")
+            self.assertEqual((err, code), ("", 0), flags)
+            self.assertEqual(json.loads(out)["labels"], expected, flags)

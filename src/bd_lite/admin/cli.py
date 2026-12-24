@@ -10,9 +10,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .. import DOCS_URL, VERSION, services
-from ..client import console, settings, unsupported_log
+from ..client import console, modes, settings, unsupported_log
 from ..client.api import Api, ApiError, Unreachable
-from . import board_link, doctor, native_readonly, setup, setup_config, switch, uninstall, upgrade
+from . import board_link, doctor, load_repo, native_readonly, setup, setup_config, switch, uninstall, upgrade
 from .bd_run import run_bd
 from .bd_path import bd_on_path_warning, is_bd_lite
 
@@ -198,6 +198,10 @@ def build_parser() -> argparse.ArgumentParser:
                     "--force removes the repo together with its issues, their labels, deps, comments, events and memories.")
     remove.add_argument("name")
     remove.add_argument("--force", action="store_true", help="also remove the repo's issues and their history")
+    rename = commands.add_parser("rename-repo", help="rename a registered repo, keeping its prefix and data")
+    rename.add_argument("old")
+    rename.add_argument("new")
+    load_repo.add_parser(commands)
     writable = commands.add_parser("writable", help="turn writes on or off")
     writable.add_argument("state", choices=("on", "off"))
     update_check = commands.add_parser("update-check", help="turn the daily check for a new bd-lite version on or off")
@@ -252,6 +256,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "remove-repo":
             console.out(json.dumps(api.post("/api/admin/remove-repo", {"name": args.name, "force": args.force})) + "\n")
             return 0
+        if args.command == "rename-repo":
+            renamed = api.post("/api/admin/rename-repo", {"old": args.old, "new": args.new})
+            modes.refresh(api)  # the cache is keyed by name, a beads repo would read as the default mode
+            console.out(json.dumps(renamed) + "\n")
+            return 0
+        if args.command == "load-repo":
+            return load_repo.run(args)
         if args.command == "rule":
             console.out(json.dumps(_rule(api, args)) + "\n")
             return 0

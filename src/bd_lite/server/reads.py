@@ -1,5 +1,6 @@
 """All reads. Each function takes a read connection and returns bd's JSON shape."""
 
+import re
 import sqlite3
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -300,13 +301,20 @@ def children(conn: sqlite3.Connection, prefix: str, issue_id: str) -> list[dict]
 
 def search(conn: sqlite3.Connection, prefix: str, query: str, *, statuses: tuple[str, ...] = (),
            limit: int = 50) -> list[dict]:
-    sql = (f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.ephemeral = 0 AND (instr(lower(i.title), lower(?)) > 0 "
-           f"OR instr(lower(i.description), lower(?)) > 0 OR instr(lower(i.id), lower(?)) > 0)")
-    params: list = [prefix, query, query, query]
+    # "#1229" also has to find "PR 1229", and the bare digits match both spellings.
+    if re.fullmatch(r"#\d+", query):
+        query = query[1:]
+    near = " OR ".join(f"instr(lower(i.{field}), lower(?)) > 0" for field in ("title", "description", "id"))
+    sql = (f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.ephemeral = 0 AND ({near} "
+           "OR instr(lower(i.close_reason), lower(?)) > 0 "
+           "OR EXISTS (SELECT 1 FROM comments c WHERE c.issue_id = i.id AND instr(lower(c.text), lower(?)) > 0))")
+    params: list = [prefix, *[query] * 5]
     if statuses:
         sql += f" AND i.status IN ({_marks(statuses)})"
         params += statuses
-    sql += _ORDER
+    # Title, description and id matches lead, so a comment or close reason match never pushes one past the limit.
+    sql += f" ORDER BY ({near}) DESC, {_ORDER.removeprefix(' ORDER BY ')}"
+    params += [query] * 3
     if limit:
         sql += " LIMIT ?"
         params.append(limit)

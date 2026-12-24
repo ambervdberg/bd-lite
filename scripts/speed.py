@@ -96,7 +96,7 @@ def rows_returned(counts: dict[str, dict[str, set[int]]]) -> list[str]:
     for label, values in labelled.items():
         listed = ", ".join(map(str, sorted(values["list"])))
         ready = ", ".join(map(str, sorted(values["ready"])))
-        lines.append(f"{label} {listed} issues for `list` and {ready} for `ready`.")
+        lines.append(f"{label} {listed} items for `list` and {ready} for `ready`.")
     return lines
 
 
@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
                     beads_error = " ".join(str(error).split())
             lite_rows, counts["bd-lite"] = measure_lite(home, export, args.cold, args.warm)
             rows.extend(lite_rows)
-        details = [*machine_details(), f"beads: {version}", f"Issues imported: {args.beads}",
+        details = [*machine_details(), f"beads: {version}", f"Items imported: {args.beads}",
                    f"Samples: {args.cold} cold, {args.warm} warm per command"]
         if beads_error is not None:
             details.append(f"Beads failed: {beads_error}")

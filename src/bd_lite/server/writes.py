@@ -159,8 +159,12 @@ def end_tracker_switch(conn: sqlite3.Connection, switch_id: str, *, abort: bool)
     set_writable(conn, state.get("prior_writable", True) if abort and not state["repos"] else True)
 
 
+def _is_repo_name(name: str) -> bool:
+    return bool(name) and "/" not in name and "\\" not in name
+
+
 def add_repo(conn: sqlite3.Connection, name: str, prefix: str) -> dict:
-    if not name or "/" in name or "\\" in name or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", prefix):
+    if not _is_repo_name(name) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", prefix):
         raise BdError(f"invalid repo name or prefix: {name!r} {prefix!r}")
     existing = conn.execute("SELECT prefix FROM repos WHERE name = ?", (name,)).fetchone()
     if existing is not None:
@@ -200,6 +204,19 @@ def remove_repo(conn: sqlite3.Connection, name: str, force: bool) -> dict:
     conn.execute("DELETE FROM attachments WHERE prefix = ?", (prefix,))
     conn.execute("DELETE FROM repos WHERE name = ?", (name,))
     return {"name": name, "prefix": prefix, "issues_removed": count}
+
+
+def rename_repo(conn: sqlite3.Connection, old: str, new: str) -> dict:
+    # Only the repos row holds the name. All repo data hangs on the prefix, which stays.
+    row = conn.execute("SELECT prefix FROM repos WHERE name = ?", (old,)).fetchone()
+    if row is None:
+        raise BdError(f'no repo named "{old}"', status=404)
+    if not _is_repo_name(new):
+        raise BdError(f"invalid repo name: {new!r}")
+    if conn.execute("SELECT 1 FROM repos WHERE name = ?", (new,)).fetchone():
+        raise BdError(f'repo "{new}" is already registered in bd-lite', status=409)
+    conn.execute("UPDATE repos SET name = ? WHERE name = ?", (new, old))
+    return {"name": new, "prefix": row[0]}
 
 
 def _priority(value: object) -> int:

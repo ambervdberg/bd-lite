@@ -10,6 +10,7 @@ from helpers import ClientCase
 
 from bd_lite import DOCS_URL
 from bd_lite.admin.cli import build_parser
+from bd_lite.attachment_types import EXTENSIONS
 from bd_lite.client import main, settings, text
 from bd_lite.client.argv import BOOL, COMMANDS, GLOBAL, GROUPS, MULTI, OPTIONAL, VALUE, group_usage, parse
 from bd_lite.client.help_render import command_help, help_for_words
@@ -36,6 +37,13 @@ class HelpTableTest(unittest.TestCase):
                         self.assertIn(kind, (VALUE, MULTI, OPTIONAL))
                         self.assertTrue(placeholder.strip())
 
+    def test_attach_help_names_each_allowed_type_and_the_limit(self):
+        help_text = command_help("attach")
+        for label, _ in EXTENSIONS.values():
+            with self.subTest(label=label):
+                self.assertIn(label, help_text)
+        self.assertIn("10 MB", help_text)
+
     def test_close_layout(self):
         self.assertEqual(command_help("close"),
                          "Close one or more issues.\n\n"
@@ -60,6 +68,7 @@ class HelpTableTest(unittest.TestCase):
     def test_optional_value_and_alias_order(self):
         self.assertIn("--hook-json[=<style>]", command_help("prime"))
         self.assertIn("-l, --label, --labels <labels>", command_help("list"))
+        self.assertIn("-l, --label, --labels <labels>", command_help("create"))
         self.assertNotIn("Options:", command_help("version"))
         for flag in GLOBAL:
             if flag.startswith("--"):

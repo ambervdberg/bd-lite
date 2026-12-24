@@ -92,9 +92,9 @@ def test_lite_end_to_end(tmp_path):
     assert "OS disk cache is not flushed" in output
     assert "untimed warmup" in output
     assert f"Both tools ran both commands with --limit {speed.LIMIT}." in output
-    assert "Issues imported: 4" in output
+    assert "Items imported: 4" in output
     assert "| Tool | Command | State | Median ms | Min ms | Max ms |" in output.splitlines()
-    assert "bd-lite returned 3 issues for `list` and 1 for `ready`." in output.splitlines()
+    assert "bd-lite returned 3 items for `list` and 1 for `ready`." in output.splitlines()
     assert "Both tools returned" not in output
     assert str(tmp_path) not in output
     assert "8790" not in output
@@ -172,7 +172,7 @@ def test_main_keeps_lite_rows_when_beads_fails(tmp_path, monkeypatch, capsys):
     assert speed.main(["--bd", str(bd)]) == 1
     output = capsys.readouterr().out
     assert all(row in output for row in rows)
-    assert "bd-lite returned 3 issues for `list` and 1 for `ready`." in output.splitlines()
+    assert "bd-lite returned 3 items for `list` and 1 for `ready`." in output.splitlines()
     assert "Both tools returned" not in output
     assert [line for line in output.splitlines() if "Beads failed:" in line] == [
         "- Beads failed: bd import failed (1): embeddeddolt: store is read-only"
@@ -236,11 +236,11 @@ def test_refuses_empty_version(fake_bd, monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("beads_counts, expected", [
     ({"list": {377}, "ready": {63}}, [
-        "Both tools returned the same rows in this run: 377 issues for `list` and 63 for `ready`."
+        "Both tools returned the same rows in this run: 377 items for `list` and 63 for `ready`."
     ]),
     ({"list": {378, 377}, "ready": {64}}, [
-        "beads returned 377, 378 issues for `list` and 64 for `ready`.",
-        "bd-lite returned 377 issues for `list` and 63 for `ready`."
+        "beads returned 377, 378 items for `list` and 64 for `ready`.",
+        "bd-lite returned 377 items for `list` and 63 for `ready`."
     ]),
 ])
 def test_main_reports_row_counts(monkeypatch, capsys, beads_counts, expected):

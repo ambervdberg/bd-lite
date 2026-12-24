@@ -1,6 +1,6 @@
 [project]
 name = "bd-lite"
-version = "1.4.0"
+version = "1.5.0"
 description = "A fast bd-compatible tracker on one SQLite DB"
 readme = "README.md"
 authors = [{ name = "bd-lite contributors" }]
@@ -45,7 +45,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.sdist]
 only-include = ["src", "tests", "scripts", "README.md", "RESTORE.md", "CHANGELOG.md", "uv.lock", ".nvmrc", ".gitattributes"]
-exclude = ["/scripts/release_check.py", "/tests/test_release_check.py", "/scripts/publish_public.py", "/tests/test_publish_public.py", "/scripts/prepare_public.py", "/tests/test_prepare_public.py", "/scripts/release_page_server.py", "/scripts/docs_changes.py", "/scripts/publish_docs.py", "/scripts/release_advice.py", "/tests/test_release_advice.py", "/tests/test_release_page_*.py", "/scripts/build_pages.py", "/scripts/gen_api_docs.py", "/scripts/gen_support.py", "/scripts/genblock.py", "/scripts/wiki_server.py", "/scripts/retake_board_pictures.py", "/scripts/beads_1_3_1.json", "/tests/test_wiki.py", "/tests/test_wiki_server.py", "/tests/test_generated_docs.py", "/tests/test_retake_board_pictures.py", "/tests/test_board_theme_doc.py"]
+exclude = ["/scripts/release_check.py", "/tests/test_release_check.py", "/scripts/publish_public.py", "/tests/test_publish_public.py", "/scripts/prepare_public.py", "/tests/test_prepare_public.py", "/scripts/release_page_server.py", "/scripts/docs_changes.py", "/scripts/publish_docs.py", "/scripts/release_advice.py", "/tests/test_release_advice.py", "/tests/test_release_page_*.py", "/scripts/build_pages.py", "/scripts/gen_api_docs.py", "/scripts/capture_api_samples.py", "/scripts/api_samples.json", "/scripts/gen_support.py", "/scripts/genblock.py", "/scripts/wiki_server.py", "/scripts/retake_board_pictures.py", "/scripts/reader_test.py", "/tests/test_reader_test.py", "/scripts/beads_1_3_1.json", "/tests/test_wiki.py", "/tests/test_wiki_server.py", "/tests/test_generated_docs.py", "/tests/test_retake_board_pictures.py", "/tests/test_board_theme_doc.py"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bd_lite"]

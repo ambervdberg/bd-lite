@@ -323,6 +323,10 @@ def _admin_remove_repo(conn, b):
     return writes.remove_repo(conn, b["name"], bool(b.get("force")))
 
 
+def _admin_rename_repo(conn, b):
+    return writes.rename_repo(conn, b["old"], b["new"])
+
+
 def _admin_board_startup(conn, b):
     on = b.get("startup")
     if not isinstance(on, bool):
@@ -451,14 +455,14 @@ def _admin_replace_repos(conn, b):
 
 
 ADMIN_WRITES: dict[str, Callable[[sqlite3.Connection, dict], object]] = {
-    "repos": _admin_repos, "init-repo": _admin_init_repo, "remove-repo": _admin_remove_repo, "writable": _admin_writable,
+    "repos": _admin_repos, "init-repo": _admin_init_repo, "remove-repo": _admin_remove_repo, "rename-repo": _admin_rename_repo, "writable": _admin_writable,
     "mode": _admin_mode, "settings": _admin_settings, "rule": _admin_rule, "replace-repo": _admin_replace_repo, "replace-repos": _admin_replace_repos,
     "tracker-switch": _admin_tracker_switch, "board": _admin_board, "board-startup": _admin_board_startup,
     "update-check": _admin_update_check,
 }
 
 # These routes could change the repo set or its data under a tracker switch.
-BLOCKED_DURING_TRACKER_SWITCH = {"repos", "remove-repo", "mode", "replace-repo"}
+BLOCKED_DURING_TRACKER_SWITCH = {"repos", "remove-repo", "rename-repo", "mode", "replace-repo"}
 
 
 # Fixed GET routes: fn(api, query) -> Response
