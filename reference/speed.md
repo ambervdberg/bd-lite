@@ -2,7 +2,7 @@
 
 In these runs `bd list --json` and `bd ready --json` ran two to three times as fast in bd-lite as in beads 1.3.1. That saves about 65 to 135 ms per call on the Linux machine and about 360 to 560 ms on the Windows machine. An agent that calls `bd` many times in a session gets that time back on each call.
 
-The numbers come from `scripts/speed.py` in the bd-lite repo. The tables come first. The method is below them, so you can judge the numbers and [run the test yourself](#run-it-yourself).
+The numbers come from `scripts/speed.py` in the bd-lite repo. [How it was measured](#how-it-was-measured) and [Run it yourself](#run-it-yourself) are below the tables.
 
 ## Linux
 
@@ -11,10 +11,10 @@ A Linux mini PC.
 - Date: 2026-12-13 UTC
 - bd-lite: 0.2.0
 - beads: 1.3.1
-- Issues imported: 502
+- Items imported: 502
 - Samples: 5 cold, 20 warm per command
 
-Both tools returned the same rows in this run: 377 issues for `list` and 63 for `ready`.
+Both tools returned the same rows in this run: 377 items for `list` and 63 for `ready`.
 
 | Tool | Command | State | Median ms | Min ms | Max ms |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -34,10 +34,10 @@ A Windows 11 desktop.
 - Date: 2026-12-12 UTC
 - bd-lite: 0.1.24
 - beads: 1.3.1
-- Issues imported: 502
+- Items imported: 502
 - Samples: 5 cold, 20 warm per command
 
-Both tools returned the same rows in this run: 377 issues for `list` and 63 for `ready`.
+Both tools returned the same rows in this run: 377 items for `list` and 63 for `ready`.
 
 | Tool | Command | State | Median ms | Min ms | Max ms |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -52,25 +52,25 @@ Both tools returned the same rows in this run: 377 issues for `list` and 63 for 
 
 ## How to read the tables
 
-- Cold is a first call. Warm is one untimed call, then the timed calls one after another. [How it was measured](#how-it-was-measured) has the exact setup.
-- Each table has 5 cold and 20 warm samples per command and shows the median, the lowest and the highest. Five samples is few, so read the cold rows as rough.
-- Compare beads with bd-lite inside one table. The two tables come from different machines and different bd-lite versions (0.1.24 and 0.2.0), so the gap between the tables says more about the machines than about the tools.
+- Cold is a first call. For warm, the script makes one call it does not time, then times the next calls one after another. [How it was measured](#how-it-was-measured) has the exact setup.
+- Each table has 5 cold and 20 warm samples per command and shows the median, the lowest and the highest. Five samples is not many, so the cold numbers are only a rough guide.
+- Compare beads with bd-lite inside one table. The two tables come from different machines and different bd-lite versions (0.1.24 and 0.2.0), so the gap between the tables mostly comes from the machines.
 
 ## How it was measured
 
-- Two read commands were timed: `bd list --json --limit 100000` and `bd ready --json --limit 100000`. No write was timed.
-- The data is made up: 502 items in one repo, built by `tests/speed_data.py`. A quarter of them are closed. Each has a description of 220 characters and two labels. Seven in eight depend on another item, and a third carry one comment. Both tools got the same data through `bd import`.
+- The script timed two read commands: `bd list --json --limit 100000` and `bd ready --json --limit 100000`. It timed no writes.
+- The data is made up: 502 items in one repo, built by `tests/speed_data.py`. A quarter of them are closed. Each has a description of 220 characters and two labels. Seven in eight depend on another item, and a third have one comment. Both tools got the same data through `bd import`.
 - One sample is one new `bd` process. The clock starts before the process starts and stops when its output is complete, so process start is part of each number.
 - beads is the real `bd` 1.3.1 in a repo made with `bd init --non-interactive`, with the storage that command sets up by default.
-- bd-lite is its client plus a temporary server on a free port of the same machine. No network sits between them. With the server on another machine, add the round trip to each call.
-- Environment variables that start with `BD_` or `BEADS_` are removed for both tools.
+- bd-lite is its client plus a temporary server on a free port of the same machine. There is no network between them. With the server on another machine, add the round trip to each call.
+- The script removes environment variables that start with `BD_` or `BEADS_` for both tools.
 
 What a cold sample is for each tool:
 
 - beads: each sample runs in a fresh copy of the imported repo.
-- bd-lite: each sample follows a server restart and a deleted client mode cache (`modes.json`). The clock starts once the server answers its health check.
+- bd-lite: before each sample, the script restarts the server and deletes the client mode cache (`modes.json`). The clock starts once the server answers its health check.
 
-The file cache of the operating system is not cleared, so cold is not a first call after a reboot.
+The script does not clear the file cache of the operating system, so a cold call is not the same as a first call after a reboot.
 
 ## Run it yourself
 
@@ -80,7 +80,7 @@ From a checkout of the bd-lite repo:
 uv run --locked python scripts/speed.py --bd '<path to the beads bd>'
 ```
 
-It works in a temp folder, starts its own bd-lite server on a free port and leaves your data and your running server alone. It prints the details and a table in the format used on this page.
+It works in a temp folder and starts its own bd-lite server on a free port. It leaves your data and your running server alone. It prints the details and a table in the format used on this page.
 
 | Flag | Default | What it sets |
 | --- | --- | --- |

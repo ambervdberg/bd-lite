@@ -3,20 +3,23 @@
 Each page as raw Markdown.
 
 - [Home](https://ambervdberg.github.io/bd-lite/index.md): What bd-lite is, who it is for, what a trial changes on your machine and where to start.
-- [Install](https://ambervdberg.github.io/bd-lite/get-started/install.md): Install bd-lite with uv, answer the setup questions, check that it runs and fix the usual first problems.
-- [First repo](https://ambervdberg.github.io/bd-lite/get-started/first-repo.md): Register a git repo with bd init, create and close a first item, or move a repo that already uses beads.
-- [Board](https://ambervdberg.github.io/bd-lite/how-it-works/board.md): Turn the board on and off, see what you can do on it, and use metadata, write rules and attachments on items.
+- [Install](https://ambervdberg.github.io/bd-lite/get-started/install.md): Install bd-lite with uv and answer the setup questions. Then check that it runs and fix the usual first problems.
+- [First repo](https://ambervdberg.github.io/bd-lite/get-started/first-repo.md): Register a git repo with bd init and try a first item, from create to close. If the repo already uses beads, move it to bd-lite.
 - [Agents](https://ambervdberg.github.io/bd-lite/how-it-works/agents.md): How an agent uses bd during a session, what setup adds to each agent tool and how to take it out again.
+- [Items](https://ambervdberg.github.io/bd-lite/how-it-works/items.md): What is on an item, such as its type, status, priority, deps, labels and attachments. Also how repo memories work.
+- [Board](https://ambervdberg.github.io/bd-lite/how-it-works/board.md): Turn the board on and off and see what you can do on it.
 - [Switching from beads](https://ambervdberg.github.io/bd-lite/guides/switching.md): What you keep and what you lose when you move from beads to bd-lite, and the commands to move a repo there and back.
-- [Backup](https://ambervdberg.github.io/bd-lite/guides/backup.md): What bd-lite backs up each night, where the copies go, and how to add a copy outside the server machine.
-- [Restore](https://ambervdberg.github.io/bd-lite/guides/restore.md): Put a backup back, rebuild from JSONL, return to beads, finish a stopped switch or move the server to another machine.
 - [Several machines](https://ambervdberg.github.io/bd-lite/guides/several-machines.md): Run one bd-lite server and connect your other machines to it over Tailscale, SSH or the network.
+- [Backup](https://ambervdberg.github.io/bd-lite/guides/backup.md): What bd-lite backs up each night, where the copies go, and how to add a copy outside the server machine.
+- [Restore](https://ambervdberg.github.io/bd-lite/guides/restore.md): How to put a backup back or rebuild from JSONL. Also covers going back to beads, a switch that stopped halfway and moving the server to another machine.
+- [Upgrade and uninstall](https://ambervdberg.github.io/bd-lite/guides/upgrade-and-uninstall.md): How to upgrade bd-lite, and how to remove it but keep your data. You can also turn the daily version check on or off.
+- [Troubleshooting](https://ambervdberg.github.io/bd-lite/guides/troubleshooting.md): Help with checks, server restarts, logs and error messages for your bd-lite install.
 - [Board theming](https://ambervdberg.github.io/bd-lite/guides/board-theming.md): Change the board's colours, font and corners with one CSS file that survives upgrades.
-- [Operations](https://ambervdberg.github.io/bd-lite/guides/operations.md): Check, restart, upgrade and remove a bd-lite install, and find where it keeps its files.
 - [Commands](https://ambervdberg.github.io/bd-lite/reference/commands.md): The bd commands and flags that bd-lite runs, how they compare with beads 1.3.1, and what each exit code means.
 - [HTTP API](https://ambervdberg.github.io/bd-lite/reference/http-api.md): Call the bd-lite server over HTTP. A first request, the rules for a write, the errors you will meet, and each route with its fields.
-- [Speed](https://ambervdberg.github.io/bd-lite/reference/speed.md): Measured times for bd list and bd ready in beads and in bd-lite, how they were measured, and how to run the same test yourself.
-- [Contribute](https://ambervdberg.github.io/bd-lite/contribute.md): Run bd-lite from a source checkout, try a change on a scratch server, run the checks and update generated docs, fixtures and dependencies.
+- [Admin commands and files](https://ambervdberg.github.io/bd-lite/reference/admin-commands.md): The bd-lite command list, the setup flags, the files and services on your machine and all environment variables.
+- [Speed](https://ambervdberg.github.io/bd-lite/reference/speed.md): Measured times for bd list and bd ready in beads and in bd-lite. The page also explains the test and how to run it yourself.
+- [Contribute](https://ambervdberg.github.io/bd-lite/contribute.md): How to report a bug in bd-lite or send a change, with the steps to run it from source.
 
 ## Documentation Sets
 

@@ -1,0 +1,391 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-cp2chxlt><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Troubleshooting | bd-lite</title><link rel="canonical" href="https://ambervdberg.github.io/bd-lite/guides/troubleshooting/"/><link rel="sitemap" href="/bd-lite/sitemap-index.xml"/><script>// Inside a dashboard frame, an observer with no root measures against the outer window, so
+// Starlight's "On this page" band sits off by the outer header. The frame's own document is the right root.
+(() => {
+  const Native = window.IntersectionObserver;
+  if (window.parent === window || !Native) return;
+  window.IntersectionObserver = class extends Native {
+    constructor(callback, options = {}) {
+      super(callback, {...options, root: options.root ?? document});
+    }
+  };
+})();
+</script><script>// The Commands outline is longer than the screen, so its current entry has to be scrolled into view.
+(() => {
+  const reveal = (link) => {
+    let box = link?.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (!box || box === document.documentElement) return;
+    const outer = box.getBoundingClientRect();
+    const inner = link.getBoundingClientRect();
+    // Not scrollIntoView, which would move the page too.
+    if (inner.top < outer.top || inner.bottom > outer.bottom) box.scrollTop += inner.top - outer.top - box.clientHeight / 2;
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const toc of document.querySelectorAll('starlight-toc, mobile-starlight-toc')) {
+      new MutationObserver(() => reveal(toc.querySelector('a[aria-current="true"]')))
+        .observe(toc, { subtree: true, attributeFilter: ['aria-current'] });
+    }
+  });
+  // toggle does not bubble, so listen on the way down.
+  document.addEventListener('toggle', (event) => {
+    if (event.target.closest?.('mobile-starlight-toc')) reveal(event.target.querySelector('a[aria-current="true"]'));
+  }, true);
+})();
+</script><link rel="shortcut icon" href="/bd-lite/favicon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.5.1"/><meta name="generator" content="Starlight v0.43.3"/><meta property="og:title" content="Troubleshooting"/><meta property="og:type" content="article"/><meta property="og:url" content="https://ambervdberg.github.io/bd-lite/guides/troubleshooting/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Help with checks, server restarts, logs and error messages for your bd-lite install."/><meta property="og:site_name" content="bd-lite"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Help with checks, server restarts, logs and error messages for your bd-lite install."/><script>
+	(() => {
+		const framed = window.parent !== window;
+		if (framed) document.documentElement.dataset.framed = '';
+		const system = window.matchMedia('(prefers-color-scheme: light)');
+		const apply = () => {
+			let chosen;
+			try {
+				chosen = framed ? window.parent.document.documentElement.dataset.theme : localStorage.getItem('starlight-theme');
+			} catch {}
+			const theme = chosen === 'light' || chosen === 'dark' ? chosen : system.matches ? 'light' : 'dark';
+			document.documentElement.dataset.theme = theme;
+		};
+		apply();
+		system.addEventListener('change', apply);
+		// The framing page fires themechange on its own window after a theme switch.
+		try {
+			if (framed) window.parent.addEventListener('themechange', apply);
+		} catch {}
+	})();
+</script><link rel="stylesheet" href="/bd-lite/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/bd-lite/_astro/common.B-SHa1Rk.css"><script type="module" src="/bd-lite/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-cp2chxlt><a class="sl-skip-link" href="#_top" data-astro-cid-3mfixo2v>Skip to content</a><div class="page sl-flex" data-astro-cid-3jwxi6r2><header class="header" data-astro-cid-3jwxi6r2><div class="header" data-astro-cid-mrjg7g7y><div class="title-wrapper sl-flex" data-astro-cid-mrjg7g7y><a href="/bd-lite/" class="site-title sl-flex" data-astro-cid-nkfomsca><span translate="no" data-astro-cid-nkfomsca>bd-lite</span></a></div><div class="sl-flex print:hidden" data-astro-cid-mrjg7g7y><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-xxsfdhpj="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-xxsfdhpj><svg data-astro-cid-xxsfdhpj="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-xxsfdhpj>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-xxsfdhpj><kbd data-astro-cid-xxsfdhpj>Ctrl</kbd><kbd data-astro-cid-xxsfdhpj>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-xxsfdhpj><div class="dialog-frame sl-flex" data-astro-cid-xxsfdhpj><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-xxsfdhpj>Cancel</button><div class="search-container" data-astro-cid-xxsfdhpj><div id="starlight__search" data-astro-cid-xxsfdhpj></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/bd-lite/_astro/Search.astro_astro_type_script_index_0_lang.CAOi7qGu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-mrjg7g7y><div class="sl-flex social-icons" data-astro-cid-mrjg7g7y><a href="https://github.com/ambervdberg/bd-lite" rel="me" class="sl-flex" data-astro-cid-io23xdjf><span class="sr-only" data-astro-cid-io23xdjf>GitHub</span><svg data-astro-cid-io23xdjf="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><div><starlight-theme-select data-astro-cid-trc4ey7b="true"><label style="--sl-select-width: 6.25em" data-astro-cid-ig66cvub><span class="sr-only" data-astro-cid-ig66cvub>Select theme</span><span class="icon label-icon" data-astro-cid-ig66cvub><svg class="sl-theme-icon-dark" data-astro-cid-trc4ey7b="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-trc4ey7b="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-trc4ey7b="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-ig66cvub><option value="dark" data-astro-cid-ig66cvub>Dark</option><option value="light" data-astro-cid-ig66cvub>Light</option><option value="auto" selected data-astro-cid-ig66cvub>Auto</option></select><svg class="icon caret" data-astro-cid-ig66cvub="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script></div><script>
+	if (window.parent !== window) document.currentScript.previousElementSibling.remove();
+</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-3jwxi6r2><button popovertarget="starlight__sidebar" class="wiki-pages-button sl-flex md:sl-hidden print:hidden"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-dus3zmru><path d="M3.71 16.29a1 1 0 0 0-.33-.21 1 1 0 0 0-.76 0 1 1 0 0 0-.33.21 1 1 0 0 0-.21.33 1 1 0 0 0 .21 1.09c.097.088.209.16.33.21a.94.94 0 0 0 .76 0 1.15 1.15 0 0 0 .33-.21 1 1 0 0 0 .21-1.09 1 1 0 0 0-.21-.33ZM7 8h14a1 1 0 1 0 0-2H7a1 1 0 0 0 0 2Zm-3.29 3.29a1 1 0 0 0-1.09-.21 1.15 1.15 0 0 0-.33.21 1 1 0 0 0-.21.33.94.94 0 0 0 0 .76c.05.121.122.233.21.33.097.088.209.16.33.21a.94.94 0 0 0 .76 0 1.15 1.15 0 0 0 .33-.21 1.15 1.15 0 0 0 .21-.33.94.94 0 0 0 0-.76 1 1 0 0 0-.21-.33ZM21 11H7a1 1 0 0 0 0 2h14a1 1 0 0 0 0-2ZM3.71 6.29a1 1 0 0 0-.33-.21 1 1 0 0 0-1.09.21 1.15 1.15 0 0 0-.21.33.94.94 0 0 0 0 .76c.05.121.122.233.21.33.097.088.209.16.33.21a1 1 0 0 0 1.09-.21 1.15 1.15 0 0 0 .21-.33.94.94 0 0 0 0-.76 1.15 1.15 0 0 0-.21-.33ZM21 16H7a1 1 0 0 0 0 2h14a1 1 0 0 0 0-2Z"/></svg><span>Pages</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-3jwxi6r2="true"><div class="sidebar-content sl-flex" data-astro-cid-3jwxi6r2><sl-sidebar-state-persist data-hash="1j6zjku" data-astro-cid-qw433pi6="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-bavkgiv7><li data-astro-cid-bavkgiv7><a href="/bd-lite/" class="large" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Home</span></a></li><li data-astro-cid-bavkgiv7><details open data-astro-cid-bavkgiv7><summary data-astro-cid-bavkgiv7><span class="group-label" data-astro-cid-bavkgiv7><span class="large" data-astro-cid-bavkgiv7>Get started</span></span><svg class="caret" data-astro-cid-bavkgiv7="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-dus3zmru><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-bavkgiv7><li data-astro-cid-bavkgiv7><a href="/bd-lite/get-started/install/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Install</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/get-started/first-repo/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>First repo</span></a></li></ul></details></li><li data-astro-cid-bavkgiv7><details open data-astro-cid-bavkgiv7><summary data-astro-cid-bavkgiv7><span class="group-label" data-astro-cid-bavkgiv7><span class="large" data-astro-cid-bavkgiv7>How it works</span></span><svg class="caret" data-astro-cid-bavkgiv7="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-dus3zmru><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-bavkgiv7><li data-astro-cid-bavkgiv7><a href="/bd-lite/how-it-works/agents/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Agents</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/how-it-works/items/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Items</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/how-it-works/board/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Board</span></a></li></ul></details></li><li data-astro-cid-bavkgiv7><details open data-astro-cid-bavkgiv7><summary data-astro-cid-bavkgiv7><span class="group-label" data-astro-cid-bavkgiv7><span class="large" data-astro-cid-bavkgiv7>Guides</span></span><svg class="caret" data-astro-cid-bavkgiv7="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-dus3zmru><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-bavkgiv7><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/switching/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Switching from beads</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/several-machines/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Several machines</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/backup/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Backup</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/restore/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Restore</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/upgrade-and-uninstall/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Upgrade and uninstall</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/troubleshooting/" aria-current="page" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Troubleshooting</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/guides/board-theming/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Board theming</span></a></li></ul></details></li><li data-astro-cid-bavkgiv7><details open data-astro-cid-bavkgiv7><summary data-astro-cid-bavkgiv7><span class="group-label" data-astro-cid-bavkgiv7><span class="large" data-astro-cid-bavkgiv7>Reference</span></span><svg class="caret" data-astro-cid-bavkgiv7="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-dus3zmru><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-bavkgiv7><li data-astro-cid-bavkgiv7><a href="/bd-lite/reference/commands/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Commands</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/reference/http-api/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>HTTP API</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/reference/admin-commands/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Admin commands and files</span></a></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/reference/speed/" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Speed</span></a></li></ul></details></li><li data-astro-cid-bavkgiv7><a href="/bd-lite/contribute/" class="large" data-astro-cid-bavkgiv7><span data-astro-cid-bavkgiv7>Contribute</span></a></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-zqyngshs><div class="social-icons" data-astro-cid-zqyngshs><a href="https://github.com/ambervdberg/bd-lite" rel="me" class="sl-flex" data-astro-cid-io23xdjf><span class="sr-only" data-astro-cid-io23xdjf>GitHub</span><svg data-astro-cid-io23xdjf="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><div><starlight-theme-select data-astro-cid-trc4ey7b="true"><label style="--sl-select-width: 6.25em" data-astro-cid-ig66cvub><span class="sr-only" data-astro-cid-ig66cvub>Select theme</span><span class="icon label-icon" data-astro-cid-ig66cvub><svg class="sl-theme-icon-dark" data-astro-cid-trc4ey7b="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-trc4ey7b="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-trc4ey7b="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-ig66cvub><option value="dark" data-astro-cid-ig66cvub>Dark</option><option value="light" data-astro-cid-ig66cvub>Light</option><option value="auto" selected data-astro-cid-ig66cvub>Auto</option></select><svg class="icon caret" data-astro-cid-ig66cvub="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-dus3zmru><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div><script>
+	if (window.parent !== window) document.currentScript.previousElementSibling.remove();
+</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-3jwxi6r2><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lgdwub3h><aside class="right-sidebar-container print:hidden" data-astro-cid-lgdwub3h><div class="right-sidebar" data-astro-cid-lgdwub3h><div class="lg:sl-hidden" data-astro-cid-fzfswef3><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-l5qwr6bn="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-l5qwr6bn><details id="starlight__mobile-toc" data-astro-cid-l5qwr6bn><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-l5qwr6bn><span class="toggle sl-flex" data-astro-cid-l5qwr6bn>On this page<svg class="caret" data-astro-cid-l5qwr6bn="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-dus3zmru><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-l5qwr6bn></span></summary><div class="dropdown" data-astro-cid-l5qwr6bn><ul class="isMobile" style="--depth: 0;" data-astro-cid-pvye5u27><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#_top" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#status" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Status</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#doctor" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Doctor</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#start-stop-and-logs" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Start, stop and logs</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#error-messages" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Error messages</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/bd-lite/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-fzfswef3><div class="sl-container" data-astro-cid-fzfswef3><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-pvye5u27><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#_top" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#status" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Status</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#doctor" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Doctor</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#start-stop-and-logs" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Start, stop and logs</span></a></li><li style="--depth: 0;" data-astro-cid-pvye5u27><a href="#error-messages" style="--depth: 0;" data-astro-cid-pvye5u27><span style="--depth: 0;" data-astro-cid-pvye5u27>Error messages</span></a></li></ul></nav></starlight-toc><script type="module" src="/bd-lite/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lgdwub3h><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-cp2chxlt><div class="content-panel" data-astro-cid-v7rearie><div class="sl-container" data-astro-cid-v7rearie><h1 id="_top" data-astro-cid-mlcg4rbt>Troubleshooting</h1></div></div><div class="content-panel" data-astro-cid-v7rearie><div class="sl-container" data-astro-cid-v7rearie><div class="sl-markdown-content"><p>Start with <a href="#status"><code dir="auto"><span class="nowrap">bd-lite</span> status</code></a> and <a href="#doctor"><code dir="auto"><span class="nowrap">bd-lite</span> doctor</code></a> when something looks off. Both only read.</p>
+<p>If you have an error message, look it up under <a href="#error-messages">Error messages</a>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="status">Status</h2><a class="sl-anchor-link" href="#status"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Status”</span></a></div>
+<p><code dir="auto"><span class="nowrap">bd-lite</span> status</code> shows the mode, the server and the last backup:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/bd-lite/_astro/ec.w36nc.css"><script type="module" src="/bd-lite/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:45ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">$ bd-lite status</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">mode: tracker</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">server_url: http://127.0.0.1:8790</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">real_bd: none</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">bd_on_path: /home/you/.bd-lite/bin/bd</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">bd_is_bd_lite: True</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">reachable: True</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">writable: True</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">schema: 6</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">version: 1.0.0</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">repos: 3</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">backup: ok 2026-12-17 at 2026-12-17T02:30:31Z</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="$ bd-lite statusmode: trackerserver_url: http://127.0.0.1:8790real_bd: nonebd_on_path: /home/you/.bd-lite/bin/bdbd_is_bd_lite: Truereachable: Truewritable: Trueschema: 6version: 1.0.0repos: 3backup: ok 2026-12-17 at 2026-12-17T02:30:31Z"><div></div></button></div></figure></div>
+<p>It exits 0 when the server answers and accepts the token, otherwise 1. <code dir="auto"><span class="nowrap">--json</span></code> prints the same as JSON.</p>
+<p>Below these lines it lists <code dir="auto">bd</code> calls that bd-lite refused as unsupported. It reads them from <code dir="auto"><span class="nowrap">unsupported-calls.jsonl</span></code> in the client config folder.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="doctor">Doctor</h2><a class="sl-anchor-link" href="#doctor"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Doctor”</span></a></div>
+<p><code dir="auto"><span class="nowrap">bd-lite</span> doctor</code> checks the server, <code dir="auto">bd</code> on PATH, the mode, your AI tools and the repo you are in. A warning or failure names its fix:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="text" class="wrap" style="--ecMaxLine:128ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">$ bd-lite doctor</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">ok server: http://127.0.0.1:8790</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">ok bd on PATH: /home/you/.bd-lite/bin/bd</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">ok mode: tracker</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">ok Claude Code: bd-lite plugin is on</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">ok beads plugin: no duplicate priming</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">ok repo registered: shop</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#d6deeb;--1:#403f53">warn AGENTS.md: bd prime section is missing. Fix: Add a line to AGENTS.md that says to run bd prime at the start of each session</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="$ bd-lite doctorok server: http://127.0.0.1:8790ok bd on PATH: /home/you/.bd-lite/bin/bdok mode: trackerok Claude Code: bd-lite plugin is onok beads plugin: no duplicate primingok repo registered: shopwarn AGENTS.md: bd prime section is missing. Fix: Add a line to AGENTS.md that says to run bd prime at the start of each session"><div></div></button></div></figure></div>
+<p>It exits 1 when a check fails, otherwise 0. Outside a git repo it skips the two repo checks. <code dir="auto"><span class="nowrap">--json</span></code> prints the checks as a JSON list.</p>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">fail server: &lt;url&gt;: ...</code></td>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> start</code></td>
+</tr>
+<tr>
+<td><code dir="auto">fail server: client token is missing or wrong</code></td>
+<td>Set <code dir="auto">token</code> in <code dir="auto">config.json</code> to the server token, see <a href="../several-machines/#token">Token</a></td>
+</tr>
+<tr>
+<td><code dir="auto">warn server: tracker writes are off</code></td>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> writable on</code></td>
+</tr>
+<tr>
+<td><code dir="auto">fail bd on PATH: bd on PATH is &lt;path&gt;, not <span class="nowrap">bd-lite's</span> bd ...</code></td>
+<td>Open a new terminal and restart agent sessions. If it stays, run <code dir="auto"><span class="nowrap">bd-lite</span> setup</code></td>
+</tr>
+<tr>
+<td><code dir="auto">fail repo registered: &lt;name&gt; is not registered</code></td>
+<td><code dir="auto">bd init</code> in that repo, or the <code dir="auto"><span class="nowrap">bd-lite</span> <span class="nowrap">add-repo</span></code> line that doctor prints</td>
+</tr>
+</tbody>
+</table>
+<p>The server has a health route too:</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash" class="wrap" style="--ecMaxLine:37ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">curl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">http://127.0.0.1:8790/api/health</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="curl http://127.0.0.1:8790/api/health"><div></div></button></div></figure></div>
+<p>The examples use the default port. Setup picks another free port when 8790 is taken and saves it in <code dir="auto">server_url</code> in <code dir="auto">config.json</code>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="start-stop-and-logs">Start, stop and logs</h2><a class="sl-anchor-link" href="#start-stop-and-logs"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Start, stop and logs”</span></a></div>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash" class="wrap" style="--ecMaxLine:13ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">bd-lite</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">stop</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">bd-lite</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">start</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="bd-lite stopbd-lite start"><div></div></button></div></figure></div>
+<p><code dir="auto">stop</code> stops the server and a running backup and waits until the port is free. <code dir="auto">start</code> starts the service and waits for its health check. These work the same on Linux, macOS and Windows.</p>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">port 8790 is still in use after 15 s by &lt;holder&gt;. Stop it, then try again.</code></td>
+<td>Another process holds the port, often a server you started by hand. Stop that one</td>
+</tr>
+<tr>
+<td><code dir="auto">server does not answer on &lt;url&gt; after 20 s. Read its log, then try again.</code></td>
+<td>Read the log as shown below</td>
+</tr>
+</tbody>
+</table>
+<p>To read the logs on Linux or restart the server directly:</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash" class="wrap" style="--ecMaxLine:53ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">journalctl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--user</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-u</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">bd-lite-server</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">-u</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">bd-lite-backup</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">systemctl</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--user</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">restart</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">bd-lite-server</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="journalctl --user -u bd-lite-server -u bd-lite-backupsystemctl --user restart bd-lite-server"><div></div></button></div></figure></div>
+<p>On Windows the logs are in <code dir="auto">%USERPROFILE%\.bd-lite\server\logs</code>. <code dir="auto">serve.log</code> rolls at midnight into dated files and keeps 7 old ones. bd-lite keeps the <code dir="auto"><span class="nowrap">backup-&lt;date&gt;.log</span></code> files for 7 days.</p>
+<p>Watch out for two things on Windows:</p>
+<ul>
+<li>The server task’s Last Result can be 0 even when the server failed, since its launcher does not wait for the process. Trust the health check.</li>
+<li><code dir="auto"><span class="nowrap">Stop-ScheduledTask</span></code> alone does not stop the server. Use <code dir="auto"><span class="nowrap">bd-lite</span> stop</code>. To stop it by hand on the default port in PowerShell:</li>
+</ul>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="powershell" class="wrap" style="--ecMaxLine:90ch"><code><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#7FDBCA;--1:#096E72">Stop-Process</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">Id (</span><span style="--0:#7FDBCA;--1:#096E72">Get-NetTCPConnection</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">LocalPort </span><span style="--0:#F78C6C;--1:#AA0982">8790</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">State Listen).OwningProcess </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">Force</span></div></div><div class="ec-line" style="--ecIndent:2ch"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">bd</span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">lite start</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Stop-Process -Id (Get-NetTCPConnection -LocalPort 8790 -State Listen).OwningProcess -Forcebd-lite start"><div></div></button></div></figure></div>
+<div class="sl-heading-wrapper level-h2"><h2 id="error-messages">Error messages</h2><a class="sl-anchor-link" href="#error-messages"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Error messages”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Where the fix is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> setup asks questions, so it needs a terminal.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> setup changed nothing: ...</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> setup could not &lt;step&gt;: ...</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">warning: bd on PATH is &lt;path&gt;, not <span class="nowrap">bd-lite's</span> bd in &lt;folder&gt;.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">&lt;folder&gt; on the machine PATH holds a bd that wins over the user PATH.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">&lt;file&gt; is in use (...). Close running bd calls, then run setup again.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">&lt;file&gt; runs this setup, so setup cannot replace it. Run &lt;path&gt; setup instead.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">warning: run loginctl <span class="nowrap">enable-linger</span> &lt;user&gt; so the server runs without a login.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">Restart what started before setup, since it keeps its old PATH: open shells and agent sessions.</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">Executable already exists: bd</code> from <code dir="auto">uv tool install</code></td>
+<td><a href="../../get-started/install/#when-setup-stops">Install</a></td>
+</tr>
+<tr>
+<td><code dir="auto">not in a git repo: <span class="nowrap">bd-lite</span> reads the repo name from the git root</code></td>
+<td><a href="../../get-started/first-repo/#when-bd-refuses">First repo</a></td>
+</tr>
+<tr>
+<td><code dir="auto">not in a <span class="nowrap">bd-lite</span> repo, run bd init</code></td>
+<td><a href="../../get-started/first-repo/#when-bd-refuses">First repo</a></td>
+</tr>
+<tr>
+<td><code dir="auto">Error: repo "&lt;name&gt;" is already registered in <span class="nowrap">bd-lite</span></code></td>
+<td><a href="../../get-started/first-repo/#when-bd-refuses">First repo</a></td>
+</tr>
+<tr>
+<td><code dir="auto">&lt;name&gt; has a .beads folder, so it already holds beads data.</code></td>
+<td><a href="../../get-started/first-repo/#when-bd-refuses">First repo</a></td>
+</tr>
+<tr>
+<td><code dir="auto">Error: tracker is <span class="nowrap">read-only</span> (a switch is running or writes are off), retry later. With no switch running, run: <span class="nowrap">bd-lite</span> writable on</code></td>
+<td><a href="../../get-started/first-repo/#when-bd-refuses">First repo</a></td>
+</tr>
+<tr>
+<td><code dir="auto"><span class="nowrap">bd-lite</span> server not reachable at &lt;address&gt;</code></td>
+<td><a href="../../get-started/first-repo/#when-bd-refuses">First repo</a></td>
+</tr>
+<tr>
+<td><code dir="auto">fail server: &lt;url&gt;: ...</code></td>
+<td><a href="#doctor">Doctor</a></td>
+</tr>
+<tr>
+<td><code dir="auto">fail server: client token is missing or wrong</code></td>
+<td><a href="#doctor">Doctor</a></td>
+</tr>
+<tr>
+<td><code dir="auto">warn server: tracker writes are off</code></td>
+<td><a href="#doctor">Doctor</a></td>
+</tr>
+<tr>
+<td><code dir="auto">fail bd on PATH: bd on PATH is &lt;path&gt;, not <span class="nowrap">bd-lite's</span> bd ...</code></td>
+<td><a href="#doctor">Doctor</a></td>
+</tr>
+<tr>
+<td><code dir="auto">fail repo registered: &lt;name&gt; is not registered</code></td>
+<td><a href="#doctor">Doctor</a></td>
+</tr>
+<tr>
+<td><code dir="auto">port 8790 is still in use after 15 s by &lt;holder&gt;. Stop it, then try again.</code></td>
+<td><a href="#start-stop-and-logs">Start, stop and logs</a></td>
+</tr>
+<tr>
+<td><code dir="auto">server does not answer on &lt;url&gt; after 20 s. Read its log, then try again.</code></td>
+<td><a href="#start-stop-and-logs">Start, stop and logs</a></td>
+</tr>
+<tr>
+<td><code dir="auto">no beads bd: real_bd is not set or missing in &lt;config.json&gt;</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">the switch asks to go on after its report. Run it in a terminal, or pass <span class="nowrap">--yes.</span></code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">no repo roots. Run <span class="nowrap">bd-lite</span> <span class="nowrap">init-config</span> <span class="nowrap">--roots</span> &lt;folders&gt; or set BD_LITE_ROOTS.</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">&lt;repo&gt;: found under two roots (...)</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">a switch is already running (lock &lt;path&gt;)</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">the last switch to tracker did not finish, run it again</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">&lt;repo&gt;: counts differ after the switch: ...</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">... Writes are still off: run <span class="nowrap">bd-lite</span> writable on.</code></td>
+<td><a href="../switching/#when-a-switch-stops">Switching from beads</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: no backup file at &lt;path&gt;</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: &lt;path&gt; is the live tracker.db, not a backup</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: <span class="nowrap">&lt;path&gt;-wal</span> holds writes that are not in &lt;path&gt; yet</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: &lt;path&gt; is schema &lt;n&gt;, made by a newer <span class="nowrap">bd-lite</span></code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: &lt;path&gt; is no <span class="nowrap">bd-lite</span> tracker DB</code> or <code dir="auto">is no readable SQLite DB</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: the server at &lt;url&gt; uses &lt;home&gt;, but this restore would replace &lt;path&gt;</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore refused: &lt;reason&gt;. Run <span class="nowrap">bd-lite</span> <span class="nowrap">install-services</span> first</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore stopped before any change: cannot stop the server</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore failed, the old DB is back in place</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">restore failed, server left stopped</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">the server did not start</code></td>
+<td><a href="../restore/#when-it-refuses">Restore</a></td>
+</tr>
+<tr>
+<td><code dir="auto">host not allowed: &lt;name&gt;</code></td>
+<td><a href="../several-machines/#host-and-origin-checks">Several machines</a></td>
+</tr>
+<tr>
+<td><code dir="auto">missing <span class="nowrap">X-BD-Lite</span> header</code></td>
+<td><a href="../several-machines/#host-and-origin-checks">Several machines</a></td>
+</tr>
+<tr>
+<td><code dir="auto">origin not allowed: &lt;origin&gt;</code></td>
+<td><a href="../several-machines/#host-and-origin-checks">Several machines</a></td>
+</tr>
+<tr>
+<td><code dir="auto">bad request: missing field: actor</code></td>
+<td><a href="../../reference/http-api/#when-a-call-fails">HTTP API</a></td>
+</tr>
+<tr>
+<td><code dir="auto">token missing or wrong: set token in config.json to the server token</code></td>
+<td><a href="../../reference/http-api/#when-a-call-fails">HTTP API</a></td>
+</tr>
+<tr>
+<td><code dir="auto">not in a <span class="nowrap">bd-lite</span> repo</code></td>
+<td><a href="../../reference/http-api/#when-a-call-fails">HTTP API</a></td>
+</tr>
+<tr>
+<td><code dir="auto">unknown route: /api/<wbr>nope</code></td>
+<td><a href="../../reference/http-api/#when-a-call-fails">HTTP API</a></td>
+</tr>
+<tr>
+<td><code dir="auto">tracker is <span class="nowrap">read-only</span> (a switch is running or writes are off), retry later. With no switch running, run: <span class="nowrap">bd-lite</span> writable on</code></td>
+<td><a href="../../reference/http-api/#when-a-call-fails">HTTP API</a></td>
+</tr>
+</tbody>
+</table>
+</div><footer class="sl-flex" data-astro-cid-r76nnrml><div class="meta sl-flex" data-astro-cid-r76nnrml></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-f3cijlst><a href="/bd-lite/guides/upgrade-and-uninstall/" rel="prev" data-astro-cid-f3cijlst><svg data-astro-cid-f3cijlst="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-dus3zmru><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-f3cijlst>Previous<br data-astro-cid-f3cijlst><span class="link-title" data-astro-cid-f3cijlst>Upgrade and uninstall</span></span></a><a href="/bd-lite/guides/board-theming/" rel="next" data-astro-cid-f3cijlst><svg data-astro-cid-f3cijlst="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-dus3zmru><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-f3cijlst>Next<br data-astro-cid-f3cijlst><span class="link-title" data-astro-cid-f3cijlst>Board theming</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>

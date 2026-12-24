@@ -31,16 +31,20 @@ demo-shop-sza
 $ bd create "Write the search query" --type task --silent
 demo-shop-wj6
 $ bd dep add demo-shop-sza demo-shop-wj6
+✓ Added dependency: demo-shop-sza (Add a search box to the product page) depends on demo-shop-wj6 (Write the search query) (blocks)
 $ bd ready
 ○ demo-shop-wj6 P2 Write the search query
 
 --------------------------------------------------------------------------------
 Ready: 1 issues with no active blockers
+
+Status: ○ open  ◐ in_progress  ● blocked  ✓ closed  ❄ deferred
+Priority: P0–P4 (label only; not a status icon)
 ```
 
-`bd ready` shows only the query task, since the search box waits for it.
+`bd ready` shows only the query task, since the search box waits for it. [Items](/bd-lite/how-it-works/items/) explains types, priority and deps.
 
-Your ids will differ. The sample leaves out the line that `bd dep add` prints and the legend under the list.
+Your ids will differ.
 
 ### 3. Close one item
 
@@ -48,8 +52,15 @@ Close the task and the search box shows up:
 
 ```console
 $ bd close demo-shop-wj6 --reason "Done"
+✓ Closed demo-shop-wj6 — Write the search query: Done
 $ bd ready
 ○ demo-shop-sza P1 Add a search box to the product page
+
+--------------------------------------------------------------------------------
+Ready: 1 issues with no active blockers
+
+Status: ○ open  ◐ in_progress  ● blocked  ✓ closed  ❄ deferred
+Priority: P0–P4 (label only; not a status icon)
 ```
 
 ### 4. Start an agent
@@ -67,7 +78,7 @@ Your agents need no further setup. Start a new agent session in the repo, and th
 
 Before you start:
 
-- Keep the beads `bd` on the machine, since bd-lite uses it to read your beads data. When it sits in the uv bin folder, move it first, see [A beads bd in the uv bin folder](/bd-lite/get-started/install/#a-beads-bd-in-the-uv-bin-folder).
+- Keep the beads `bd` on the machine, since bd-lite uses it to read your beads data. When it is in the uv bin folder, move it first. See [A beads bd in the uv bin folder](/bd-lite/get-started/install/#a-beads-bd-in-the-uv-bin-folder).
 - Setup finds the beads `bd` on PATH or takes `--real-bd '<beads bd path>'`.
 - At the setup question `You use beads now. Switch to bd-lite?` you can answer no, the default. All your repos then stay on beads until you move one.
 

@@ -2,8 +2,6 @@
 
 Install is two commands. Setup then asks up to three questions and changes nothing before the last answer.
 
-This page has four steps. The parts after the steps are for when something goes wrong.
-
 ## Requirements
 
 [uv](https://docs.astral.sh/uv/) and git. uv downloads the Python version bd-lite needs (3.14 or newer) by itself.
@@ -43,7 +41,7 @@ Setup now asks its questions. Press Ctrl+C at a question to stop. Setup then pri
 
 ### Switch from beads?
 
-This question comes only when setup finds a beads `bd` on a new install:
+You only see this question on a new install where setup finds a beads `bd`:
 
 ```text
 You use beads now. Switch to bd-lite? [y/N]
@@ -86,7 +84,7 @@ Stop the board: bd-lite board stop
 Start in a repo: bd init
 ```
 
-With the board off, the `Board:` line reads `Board: off`, the two start lines follow it and there is no stop line:
+With the board off it ends like this:
 
 ```text
 Done. bd-lite is running.
@@ -103,7 +101,7 @@ Start in a repo: bd init
 Run `bd-lite setup` again at any time to change your answers.
 
 - `bd-lite setup --details` also prints each change with its file paths.
-- `bd-lite setup --yes` asks nothing and takes the defaults, see [Run setup again](/bd-lite/guides/operations/#setup-flags).
+- `bd-lite setup --yes` asks nothing and takes the defaults. See [Setup flags](/bd-lite/reference/admin-commands/#setup-flags).
 
 ## Step 3: open a new terminal
 
@@ -125,7 +123,7 @@ bd-lite status
 ```text
 mode: tracker
 server_url: http://127.0.0.1:8790
-real_bd: 
+real_bd: none
 bd_on_path: /home/you/.bd-lite/bin/bd
 bd_is_bd_lite: True
 reachable: True
@@ -141,7 +139,7 @@ Look at two lines:
 - `reachable: True` means the server answers.
 - `bd_is_bd_lite: True` means the `bd` your shell finds is bd-lite's.
 
-`bd-lite doctor` runs more checks, prints one line per check and names a fix next to each warning.
+`bd-lite doctor` runs more checks and prints one line per check. Each warning has a fix next to it.
 
 Now go to [First repo](/bd-lite/get-started/first-repo/).
 
@@ -151,23 +149,28 @@ Setup names the step that failed and the reason, then says `Fix that, then run b
 
 | Message | What to do |
 | --- | --- |
-| `bd-lite setup asks questions, so it needs a terminal.` | You ran setup from a script or an agent. Run it in a terminal, or pass `--yes`. |
+| `bd-lite setup asks questions, so it needs a terminal.` | You ran setup from a script or an agent. Run it in a terminal, or pass `--yes`. Setup changed nothing. |
+| `bd-lite setup changed nothing: ...` | Fix the reason it names and run setup again. |
+| `bd-lite setup could not <step>: ...` | Fix the reason and run setup again. Earlier steps are done and are safe to repeat. |
 | `warning: bd on PATH is <path>, not bd-lite's bd in <folder>.` | Open a new terminal. On a Linux desktop, log out and in. |
 | `<folder> on the machine PATH holds a bd that wins over the user PATH.` | Windows only. Remove that folder from the machine PATH, then run setup again. |
 | `<file> is in use (...). Close running bd calls, then run setup again.` | Windows only. An agent is running `bd` right now. Wait for it or close it, then run setup again. |
 | `<file> runs this setup, so setup cannot replace it. Run <path> setup instead.` | Windows only. You ran setup from the bd-lite in `~\.bd-lite\bin` after an upgrade. Run the command it names. |
 | `warning: run loginctl enable-linger <user> so the server runs without a login.` | Linux without a desktop. Run that command, or the server stops when you log out. |
+| `Restart what started before setup, since it keeps its old PATH: open shells and agent sessions.` | Open a new terminal and restart your agent sessions. |
 | `Executable already exists: bd` from `uv tool install` | See [A beads bd in the uv bin folder](#a-beads-bd-in-the-uv-bin-folder). |
+
+If your first setup stopped halfway, setup treats the next run as a first setup too.
 
 When port 8790 is taken, setup picks the next free port and saves it as `server_url` in `~/.bd-lite/config.json`. `bd-lite status` shows the address in use.
 
 ## A beads bd in the uv bin folder
 
-uv installs bd-lite's `bd` into its bin folder, `~/.local/bin` on Linux. When a beads `bd` already sits there, `uv tool install bd-lite` stops with `Executable already exists: bd`.
+uv installs bd-lite's `bd` into its bin folder, `~/.local/bin` on Linux. When a beads `bd` is already there, `uv tool install bd-lite` stops with `Executable already exists: bd`.
 
 Do not add `--force` yet. It overwrites the beads bd, and `bd-lite switch` needs that bd to read your beads data.
 
-Move the beads bd to its own folder first, then install and pass its new path to setup:
+Move the beads bd to its own folder first. Then install bd-lite and pass the new path of the beads bd to setup:
 
 ```bash
 mkdir -p ~/beads
@@ -178,8 +181,8 @@ bd-lite setup --real-bd ~/beads/bd
 
 ## Backup extras
 
-The base install makes local backups each night with no extra package. Install `bd-lite[azure]`, `bd-lite[s3]` or `bd-lite[azure,s3]` only when you want backups in Azure Blob or S3. See [Backup](/bd-lite/guides/backup/).
+The base install is all you need for local backups each night. Install `bd-lite[azure]`, `bd-lite[s3]` or `bd-lite[azure,s3]` only when you want backups in Azure Blob or S3. See [Backup](/bd-lite/guides/backup/).
 
 ## Upgrade and uninstall
 
-Both are a few commands, and both start by stopping the server. See [Upgrade](/bd-lite/guides/operations/#upgrade) and [Uninstall](/bd-lite/guides/operations/#uninstall).
+Both are a few commands, and both start by stopping the server. See [Upgrade](/bd-lite/guides/upgrade-and-uninstall/#upgrade) and [Uninstall](/bd-lite/guides/upgrade-and-uninstall/#uninstall).

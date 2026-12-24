@@ -1,11 +1,6 @@
 # Agents
 
-An agent learns `bd` from a guide that a hook prints at the start of each session. `bd-lite setup` adds that hook, so you have nothing to do here before your agents can work.
-
-This page has two halves:
-
-- [A session from the agent's side](#a-session-from-the-agents-side) shows what an agent does with `bd`.
-- From [Setup](#setup) on, it lists the files behind that, for when you want to check, change or [remove](#removal) them.
+An agent learns `bd` from a guide that a hook prints at the start of each session. `bd-lite setup` adds that hook, so your agents can start right after setup.
 
 ## A session from the agent's side
 
@@ -27,7 +22,7 @@ The hook runs `bd prime`. It prints a guide of about 75 lines and the repo's sav
 - `--json` gives parseable output.
 ```
 
-The rest lists the commands by task: find work, claim, create, update and close, deps, comments, attachments, the human queue and memories. Run `bd prime` in a registered repo to read all of it.
+The rest lists the commands by task: find work, claim, create, update and close, deps, comments, attachments, the human queue and memories. [Items](/bd-lite/how-it-works/items/) explains what is on an item. Run `bd prime` in a registered repo to read all of it.
 
 ### 2. It finds work
 
@@ -40,7 +35,7 @@ $ bd ready
 Ready: 2 issues with no active blockers
 ```
 
-`bd ready` lists open items with no open blockers, priority first. A third item, the search box, is missing from the list because it depends on the query task.
+`bd ready` lists open items with no open blockers and puts the highest priority first. A third item, the search box, is missing from the list because it depends on the query task.
 
 With `--json` the agent gets the same list as JSON. `bd show <id>` gives the description, the acceptance criteria, the deps and the comments of one item.
 
@@ -50,7 +45,7 @@ With `--json` the agent gets the same list as JSON. `bd show <id>` gives the des
 $ bd update demo-shop-fm5 --claim --actor "Demo agent"
 ```
 
-The claim sets the assignee and moves the item to in progress. The server takes one claim per item. A second agent gets this and exits with code 1:
+The claim sets the assignee and moves the item to in progress. The server takes one claim per item. A second agent that tries gets this error, with exit code 1:
 
 ```text
 Error updating demo-shop-fm5: issue already claimed by Demo agent
@@ -63,7 +58,7 @@ $ bd comment demo-shop-fm5 "Rounding happens twice, in cart.js and in the API."
 $ bd create "Cart total ignores the coupon" --type bug --deps discovered-from:demo-shop-fm5
 ```
 
-Comments hold progress and decisions. Work the agent finds on the way becomes a new item, so it is not lost when the session ends.
+The agent writes its progress and decisions in comments. Work the agent finds on the way becomes a new item, so it is not lost when the session ends. `discovered-from` is a [dep type](/bd-lite/how-it-works/items/#dependencies) that links the new item to the old one and blocks nothing.
 
 If the session dies here, the next one sees the claimed item with `bd list --status in_progress` and reads the comments.
 
@@ -103,7 +98,7 @@ $ bd mol list
 mol: not supported by bd-lite.
 ```
 
-That call exits with code 2, and the guide tells the agent not to retry. `bd-lite status` lists such calls with a count per command, so you can see what your agents reach for.
+That call exits with code 2, and the guide tells the agent not to retry. `bd-lite status` lists such calls with a count per command, so you can see which commands your agents try.
 
 ### Who did it
 
@@ -126,7 +121,7 @@ Each write records an actor. `bd` takes the first one it finds in this order:
 - `bd-lite setup --yes` on a rerun keeps each tool as it is.
 - `--details` prints the files it changes.
 
-Restart open agent sessions after setup, since a hook is read when a session starts.
+Restart open agent sessions after setup, since an agent tool reads its hooks when a session starts.
 
 `bd-lite doctor` checks each connection and prints a line such as `ok Codex: bd prime hook in <file>`.
 
@@ -135,7 +130,7 @@ Restart open agent sessions after setup, since a hook is read when a session sta
 | Tool | Files | What bd-lite adds |
 | --- | --- | --- |
 | Claude Code | `~/.bd-lite/claude-plugin/`, including `plugins/bd-lite/.claude-plugin/plugin.json` | A copy of the bundled marketplace and plugin `bd-lite@bd-lite`, installed at user scope through the Claude CLI. SessionStart and PreCompact run `bd prime`. |
-| Codex | `~/.codex/hooks.json` and `~/.codex/config.toml` | SessionStart runs `bd prime --hook-json`. Setup adds `hooks = true` under `[features]` when the setting is absent. An existing false value stays false and setup prints a warning. |
+| Codex | `~/.codex/hooks.json` and `~/.codex/config.toml` | SessionStart runs `bd prime --hook-json`. Setup adds `hooks = true` under `[features]` when the setting is missing. If it is already false, setup leaves it that way and prints a warning. |
 | Cursor | `~/.cursor/hooks.json` | `sessionStart` runs `bd prime --hook-json=cursor`. A new file has `version: 1`. |
 | GitHub Copilot | `~/.copilot/hooks/bd-lite.json` | `sessionStart` runs `bd prime --hook-json=copilot` with a 30 s timeout. A new file has `version: 1`. |
 | Tools that read AGENTS.md | `<git root>/AGENTS.md`, written by `bd init` | A section between `<!-- BEGIN BD-LITE -->` and `<!-- END BD-LITE -->` asks the agent to run `bd prime` at session start and after compaction. |
@@ -169,7 +164,7 @@ The beads plugin for Claude Code runs `bd prime` too, so with both plugins on a 
 Setup looks for an enabled beads plugin in Claude's user `settings.json` and in the current repo's `.claude/settings.json` and `.claude/settings.local.json`. A higher scope that disables the plugin wins.
 
 - When you answer yes to `You use beads now. Switch to bd-lite?`, setup turns the beads plugin off in each scope where it is on.
-- In each other case, `--yes` included, setup leaves the beads plugin alone. While both plugins are on it prints a warning with the exact `claude plugin disable <plugin> --scope <scope>` command. Run a project or local scope command in that repo.
+- Otherwise setup leaves the beads plugin alone, also with `--yes`. While both plugins are on it prints a warning with the exact `claude plugin disable <plugin> --scope <scope>` command. Run a project or local scope command in that repo.
 
 To turn the plugin on again, run `claude plugin enable <plugin> --scope <scope>`.
 
@@ -180,7 +175,7 @@ In a repo that bd-lite tracks, `bd prime` prints the packaged guide and then the
 - Outside a git repo, and in a repo the tracker does not know, it prints nothing. The hook runs in each folder you start a session in, so this keeps other projects clean.
 - When the server is down, it still prints the guide, with a warning.
 - `--no-memories` leaves the memories out. `BD_PRIME_MAX_MEMORIES` set to a whole number caps how many it prints.
-- Claude Code cuts hook output at 10,000 characters, so `bd prime` fits the memories into what is left of 9,000 characters after the guide. One line then says how many memories it left out and points to `bd memories`.
+- Claude Code cuts hook output at 10,000 characters, so `bd prime` keeps the guide and the memories together within 9,000 characters. One line then says how many memories it left out and points to `bd memories`.
 - `--hook-json` wraps the text in the JSON that the tool reads.
 
 ### Your own notes in the guide
@@ -198,13 +193,13 @@ In beads mode `bd prime` and `bd hooks run` go to the beads `bd`. In tracker mod
 
 To disconnect one tool, run `bd-lite setup` again and switch it off.
 
-`bd-lite uninstall` disconnects all of them, after the safety check described in [Uninstall](/bd-lite/guides/operations/#uninstall). It removes:
+`bd-lite uninstall` disconnects all of them, after the safety check described in [Uninstall](/bd-lite/guides/upgrade-and-uninstall/#uninstall). It removes:
 
 - the Claude Code plugin and marketplace
 - the matching hook entries
 - the marked AGENTS.md sections in the current repo and in repos under the saved roots
 
-Other entries stay. A hook file or AGENTS.md that ends up empty is deleted. Codex keeps `hooks = true`, since other hooks may use it. Uninstall does not turn a beads plugin on again.
+Other entries stay. Uninstall deletes a hook file or AGENTS.md that ends up empty. Codex keeps `hooks = true`, since other hooks may use it. Uninstall does not turn a beads plugin on again.
 
 To remove the parts by hand:
 

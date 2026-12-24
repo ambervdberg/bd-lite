@@ -1,10 +1,10 @@
 # Backup
 
-bd-lite backs itself up each night at 03:30, from the moment `bd-lite setup` finishes on the server machine. You need no account and no settings for that.
+bd-lite backs itself up each night at 03:30, from the moment `bd-lite setup` finishes on the server machine. It works without an account or any settings.
 
-That copy sits on the same disk as the database. This page shows what it holds, how to check it and how to [send a second copy somewhere else](#settings).
+That copy is on the same disk as the database, so you may also want to [send a second copy somewhere else](#settings).
 
-If you come from beads: there your items live in a Dolt database in each repo and travel with `bd dolt push`. In bd-lite all items of all repos live in one SQLite file, `~/.bd-lite/server/tracker.db`, on the machine that runs the server. There is no Dolt history to roll back through, so the nightly copies are your way back. The [git target](#git) comes closest to what you had: one commit of beads JSONL per changed day.
+If you come from beads: there your items are in a Dolt database in each repo and travel with `bd dolt push`. In bd-lite all items of all repos are in one SQLite file, `~/.bd-lite/server/tracker.db`, on the machine that runs the server. There is no Dolt history to roll back through, so the nightly copies are your way back. The [git target](#git) comes closest to what you had: one commit of beads JSONL per changed day.
 
 ## What is saved
 
@@ -19,26 +19,26 @@ A backup is one folder per day:
   last-backup.json
 ```
 
-| File | What it holds |
+| File | What is in it |
 | --- | --- |
 | `tracker.db` | The whole database, copied with SQLite's online backup while the server keeps running. Items, comments, dependencies, labels, memories, the event history behind the Changes tab, attachments, the repo list, repo modes and server settings. |
-| `<repo>.jsonl` | One file per registered repo in the format of `bd export`. Items (signals included) with their labels, dependencies and comments, plus memories. It holds no event history and no attachment content. |
+| `<repo>.jsonl` | One file per registered repo in the format of `bd export`. Items ([signals](/bd-lite/how-it-works/items/#ephemeral-items-and-signals) included) with their labels, dependencies and comments, plus memories. The event history and attachment content are not in it. |
 | `last-backup.json` | How the last run went. `bd-lite status` reads it. |
 
-The JSONL is written from the copied `tracker.db`, so the two always match. It is there so you can go back to beads even when the database is lost.
+bd-lite writes the JSONL from the copied `tracker.db`, so the two always match. It is there so you can go back to beads even when the database is lost.
 
-A backup does not hold `backup.env`, the server `token` file, `board-custom.css` or the client `config.json`. Keep your own copy of those if you would miss them.
+These files are not in a backup: `backup.env`, the server `token` file, `board-custom.css` and the client `config.json`. Keep your own copy of those if you would miss them.
 
-When `BD_LITE_HOME` is set, read `~/.bd-lite/server` on this page as that folder.
+If you set `BD_LITE_HOME`, that folder takes the place of `~/.bd-lite/server`.
 
 ## When it runs
 
-`bd-lite setup` installs a nightly job next to the server: a systemd user timer on Linux, a scheduled task on Windows and a launchd agent on macOS. [Service files](/bd-lite/guides/operations/#service-files) lists their names. If you already have a config and only the services are missing, run `bd-lite install-services`.
+`bd-lite setup` installs a nightly job next to the server: a systemd user timer on Linux, a scheduled task on Windows and a launchd agent on macOS. [Service files](/bd-lite/reference/admin-commands/#service-files) lists their names. If you already have a config and only the services are missing, run `bd-lite install-services`.
 
 - The job runs `bd-lite-server backup` at 03:30 local time.
-- On Linux and Windows a night the machine was off or asleep is caught up at the next start or wake. On macOS only a night the Mac was asleep is caught up.
+- If a Linux or Windows machine was off or asleep at that time, the job runs at the next start or wake. A Mac only catches up when it was asleep.
 - The job asks the running server for the copy, because only the server opens `tracker.db`. If the server does not answer, the job retries for 5 minutes and then fails with `server not answering at <url>`.
-- The 7 newest day folders are kept.
+- bd-lite keeps the 7 newest day folders.
 - A second run on the same day replaces that day's folder, and only after the new copy is complete.
 
 A restore can cost you the writes since the last run. Run a backup by hand before anything risky.
@@ -73,17 +73,17 @@ A failed run exits 1 and `bd-lite status` shows the reason:
 backup: failed 2026-03-14 at 2026-03-14T02:30:09Z: folder: backup folder /mnt/nas/bd-lite does not exist
 ```
 
-The same line goes to the log: `journalctl --user -u bd-lite-backup` on Linux, `~/.bd-lite/server/logs/backup-<date>.log` on Windows. On macOS, launchd sends stdout and stderr to `~/.bd-lite/server/logs/backup-launchd.log`. The backup writes its own `~/.bd-lite/server/logs/backup-<date>.log` only when stdout or stderr is absent or `BD_LITE_LOG=1` is set. Dated backup logs are kept for 7 days. The launchd output file has a fixed name and does not rotate.
+The same line goes to the log: `journalctl --user -u bd-lite-backup` on Linux, `~/.bd-lite/server/logs/backup-<date>.log` on Windows and `~/.bd-lite/server/logs/backup-launchd.log` on macOS. bd-lite keeps dated backup logs for 7 days.
 
 Nobody reads a log at 03:30, so you can have bd-lite tell you. Add this to `backup.env`:
 
 - `NOTIFY_COMMAND=<command line>`: run this command when a backup fails. Example: `NOTIFY_COMMAND="/path/to/notify --channel ops"`.
 
-bd-lite adds the message as the last argument, such as `bd-lite backup failed on <host>: server not answering at http://127.0.0.1:8790`. The line is split into arguments and run without a shell, with a 30 second limit.
+bd-lite adds the message as the last argument, such as `bd-lite backup failed on <host>: server not answering at http://127.0.0.1:8790`. It splits the line into arguments and runs it without a shell. The command gets 30 seconds.
 
 ## Settings
 
-The local copy sits on the same disk as the database. To survive a lost disk, add one or more targets.
+The local copy is on the same disk as the database. To survive a lost disk, add one or more targets.
 
 | Target | Gets | Old days |
 | --- | --- | --- |
@@ -111,15 +111,15 @@ backup written to /home/you/.bd-lite/server/backups/2026-03-14 and sent to folde
 How the file is read:
 
 - It is read on each run, so a change needs no restart.
-- Lines that start with `#` are skipped.
-- One matching pair of quotes around a value is removed and nothing is expanded, so write full paths.
-- The file can hold secrets. Keep it out of your repos, and on Linux and macOS run `chmod 600` on it.
+- bd-lite skips lines that start with `#`.
+- bd-lite removes one matching pair of quotes around a value. It does not expand anything, so write full paths.
+- The file can have secrets in it. Keep it out of your repos, and on Linux and macOS run `chmod 600` on it.
 
 A target runs when its first key is set, in this order: folder, Azure, S3, git. A target that fails does not stop the others. The run then fails and names each failed target, and the local copy is still there.
 
 ## Backup folder
 
-- `BACKUP_FOLDER=<path>`: copy each day folder into this folder too. The 7 newest day folders are kept there.
+- `BACKUP_FOLDER=<path>`: copy each day folder into this folder too. bd-lite keeps the 7 newest day folders there.
 
 Use a folder that leaves the machine, such as a OneDrive or Dropbox folder or a NAS share.
 
@@ -132,7 +132,7 @@ The folder must exist. An unmounted share fails the run with `backup folder <pat
 Azure needs the `azure` extra:
 
 - On a new install: `uv tool install 'bd-lite[azure]'`.
-- On an existing install, add it as in [upgrade](/bd-lite/guides/operations/#upgrade): `bd-lite stop`, `uv tool install --reinstall 'bd-lite[azure]'`, `bd-lite setup --yes`. A reinstall drops extras you do not name, so write `'bd-lite[azure,s3]'` if you use both.
+- On an existing install, add it as in [upgrade](/bd-lite/guides/upgrade-and-uninstall/#upgrade): `bd-lite stop`, `uv tool install --reinstall 'bd-lite[azure]'`, `bd-lite setup --yes`. A reinstall drops extras you do not name, so write `'bd-lite[azure,s3]'` if you use both.
 
 Without the extra the run fails with `the azure target needs the azure extra`, and `bd-lite setup` warns about it.
 
@@ -222,7 +222,7 @@ New-Item -ItemType Directory -Force "$HOME\bd-lite-restore" | Out-Null
 az storage blob download-batch --destination "$HOME\bd-lite-restore" --source bd-lite-backup --pattern "<date>/*" --account-name <account> --auth-mode key
 ```
 
-3. The day lands in `bd-lite-restore/<date>/`. Hand that folder to [Restore](/bd-lite/guides/restore/).
+3. The day is now in `bd-lite-restore/<date>/`. Use that folder in the steps on [Restore](/bd-lite/guides/restore/).
 
 ## S3, Cloudflare R2, Backblaze B2, MinIO
 
@@ -235,6 +235,28 @@ S3 needs the `s3` extra. Install it the same way as the Azure extra above, with 
 - `S3_PREFIX=<prefix>`: the folder in the bucket. The default is `bd-lite-backup`.
 
 bd-lite never deletes in the bucket. Set a lifecycle rule on it to remove old days.
+
+## Git
+
+- `GIT_REMOTE=<url>`: commit each repo's `<repo>.jsonl` to this git repo and push.
+- `GIT_BRANCH=<branch>`: the branch. The default is `main`.
+
+Make the repo private, since all your items are in it. `tracker.db` stays out of git, so attachments and the event history are not in this target.
+
+What a run does:
+
+- It makes one commit named `backup <date>` by the author `bd-lite`. If nothing changed that day, it does not commit.
+- If you removed a repo from the tracker, the next run removes it from the git repo too.
+- The push uses your own git credentials, such as an SSH key. A remote that asks for a password fails the run at once, because nobody is there to type it.
+- The clone is in `~/.bd-lite/server/backup-git`. Each run first resets it to the remote branch, so a commit pushed from elsewhere does not block it.
+
+The JSONL is the beads format, so you can also use this repo to go back to beads when the database is gone. See [Restore](/bd-lite/guides/restore/), case 3.
+
+## Rare cases
+
+### The log on macOS
+
+launchd sends stdout and stderr to `backup-launchd.log`. That file keeps the same name and does not rotate. The backup writes its own `~/.bd-lite/server/logs/backup-<date>.log` only when stdout or stderr is absent or `BD_LITE_LOG=1` is set.
 
 ### Old JSONL files in Azure or S3
 
@@ -251,19 +273,3 @@ bd-lite-server restore-backup "<downloaded day folder>"
 Use only the `<repo>.jsonl` files whose names match that list exactly, case included.
 
 On a filesystem that ignores case, download `tracker.db` first and then fetch only the matching JSONL files. Otherwise an old name that differs only in case can overwrite the current file during the download.
-
-## Git
-
-- `GIT_REMOTE=<url>`: commit each repo's `<repo>.jsonl` to this git repo and push.
-- `GIT_BRANCH=<branch>`: the branch. The default is `main`.
-
-Make the repo private, since it holds all your items. `tracker.db` stays out of git, so attachments and the event history are not in this target.
-
-What a run does:
-
-- It makes one commit named `backup <date>` by the author `bd-lite`. A day with no change makes no commit.
-- A repo you removed from the tracker leaves the git repo on the next run.
-- The push uses your own git credentials, such as an SSH key. A remote that asks for a password fails the run at once, because nobody is there to type it.
-- The clone lives in `~/.bd-lite/server/backup-git`. It is reset to the remote branch at the start of each run, so a commit pushed from elsewhere does not block it.
-
-The JSONL is the beads format, so this repo is also your way back to beads when the database is gone: see [Restore](/bd-lite/guides/restore/), case 3.

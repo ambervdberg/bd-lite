@@ -4,6 +4,8 @@ bd-lite is an issue tracker that coding agents use through the `bd` command. It 
 
 To try it, [install](/bd-lite/get-started/install/) it and register your [first repo](/bd-lite/get-started/first-repo/). [What a trial changes on your machine](#what-a-trial-changes-on-your-machine) lists what setup touches and how to leave.
 
+See [What is new](https://github.com/ambervdberg/bd-lite/blob/main/CHANGELOG.md) for the changes in each release.
+
 ## What an agent does with it
 
 A new agent session knows nothing about the last one. With bd-lite, a hook prints a short guide to `bd` when the session starts, and the agent picks up the work from there:
@@ -42,13 +44,15 @@ bd-lite keeps the items on the server, outside the git tree, so all sessions and
 
 ### Compared with GitHub Issues
 
-GitHub Issues is made for people and lives on the network. An agent needs a token for it and waits on an API call for each read.
+GitHub Issues is made for people, and you reach it over the network. An agent needs a token for it and waits on an API call for each read.
 
 `bd ready` answers from your own machine, in about 55 ms on our Linux test machine ([Speed](/bd-lite/reference/speed/)). Half-done plans and agent notes stay on your machine too. GitHub Issues remains a good place for the bug reports of your users.
 
-### What an item holds
+<span id="what-an-item-holds"></span>
 
-Items have a type, a priority from 0 to 4, labels, a parent, comments and file attachments.
+### What an item has
+
+Items have a type, a priority from 0 to 4, labels, a parent, comments and file attachments. `bd` calls them issues in its output.
 
 Agents can also save facts about the repo, such as `bd remember "Run the tests with make test"`. Each later session gets those facts at its start.
 
@@ -76,12 +80,12 @@ You need [uv](https://docs.astral.sh/uv/) and git, on Linux or Windows. bd-lite 
 
 `bd-lite setup` asks its questions first and then does this:
 
-- It puts `~/.bd-lite/bin` first on your PATH. That folder holds `bd`, `bd-lite` and `bd-lite-server`.
+- It puts `~/.bd-lite/bin` first on your PATH. That folder has `bd`, `bd-lite` and `bd-lite-server` in it.
 - It starts the server as a user service on `http://127.0.0.1:8790`. The server listens on your own machine only and keeps its data in `~/.bd-lite/server/tracker.db`.
 - It schedules a backup each night at 03:30 into `~/.bd-lite/server/backups/` and keeps the newest 7 days.
 - It adds a session start hook to the agent tools you pick, such as Claude Code or Codex.
 
-To leave, run `bd-lite uninstall` and then `uv tool uninstall bd-lite`. Your items stay in `~/.bd-lite` until you delete that folder. [Uninstall](/bd-lite/guides/operations/#uninstall) explains the check it runs first.
+To leave, run `bd-lite uninstall` and then `uv tool uninstall bd-lite`. Your items stay in `~/.bd-lite` until you delete that folder. [Uninstall](/bd-lite/guides/upgrade-and-uninstall/#uninstall) explains the check it runs first.
 
 ## Where to start
 

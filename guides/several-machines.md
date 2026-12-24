@@ -1,6 +1,6 @@
 # Several machines
 
-One machine runs the server and holds the data. Your other machines are clients that send their `bd` calls to it. There is no sync between machines.
+One machine runs the server and has the data. Your other machines are clients that send their `bd` calls to it. There is no sync between machines.
 
 You do two things: [pick a connection](#pick-a-connection) on the server machine, then [set up each client](#set-up-each-client).
 
@@ -46,7 +46,7 @@ bd-lite setup --yes
 Remove-Item Env:BD_LITE_ALLOWED_HOSTS
 ```
 
-Setup saves the name and restarts the server. Later setups and upgrades keep it. Separate several names with a space. [Service files](/bd-lite/guides/operations/#service-files) says where it is stored.
+Setup saves the name and restarts the server. Later setups and upgrades keep it. Separate several names with a space. [Service files](/bd-lite/reference/admin-commands/#service-files) says where it is stored.
 
 ### Use it
 
@@ -72,11 +72,11 @@ Leave the tunnel running and use `http://127.0.0.1:8790` as the server URL on th
 
 The first port is on the client and the last one on the server. If the client port is busy, pick another local port and use that in the client URL.
 
-Setup remembers that the server is elsewhere, so a later `bd-lite setup` on the tunnel client keeps this URL and starts no server there. A client set up with version 0.6.0 or older needs `--server-url` once more for that.
+Setup remembers that the server is elsewhere, so a later `bd-lite setup` on the tunnel client keeps this URL and starts no server there.
 
 ## Listen on the network
 
-This way sends the token and your issues over the wire without encryption. Use it on a network you trust, over a VPN, or with an HTTPS reverse proxy in front.
+This way sends the token and your items over the wire without encryption. Use it on a network you trust, over a VPN, or with an HTTPS reverse proxy in front.
 
 1. Create a [token](#token). Without one the server refuses to start: `refusing to listen on 0.0.0.0 without a token: put one in <token file> or listen on 127.0.0.1`.
 2. Set `BD_LITE_ALLOWED_HOSTS` in the server's environment to the DNS name or IP address clients will use.
@@ -106,7 +106,7 @@ python -c "print(__import__('secrets').token_urlsafe(32))"
 2. Put only that value, on a single line, in the file `token` in the server folder, normally `~/.bd-lite/server/token`. `BD_LITE_HOME` moves that folder.
 3. Keep the file readable by your user alone, for example `chmod 600 ~/.bd-lite/server/token` on Linux.
 4. Restart the server. It reads the file once at start.
-5. Give each client the same value as `token` in its `config.json`, the client on the server machine included. [Client setup](#set-up-each-client) can save it for you. On Linux and macOS, setup writes a `config.json` that holds a token with mode 600.
+5. Give each client the same value as `token` in its `config.json`, the client on the server machine included. [Client setup](#set-up-each-client) can save it for you. On Linux and macOS, setup gives `config.json` mode 600 when there is a token in it.
 
 With a token set:
 
@@ -115,7 +115,7 @@ With a token set:
 - `bd-lite status` on a client with a wrong token shows `token: missing or wrong`.
 - The board opens through the login link that `bd-lite board start` prints. Treat a login link as a secret.
 
-The login link, `/board/login?token=...&repo=...`, swaps the token for an HttpOnly, SameSite=Strict cookie and redirects to `/board`, with the repo kept. Without the cookie, `/board` answers 401 and tells you to use that command.
+The login link, `/board/login?token=...&repo=...`, swaps the token for an HttpOnly, SameSite=Strict cookie. It then sends you to `/board` and keeps the repo. Without the cookie, `/board` answers 401 and tells you to use that command.
 
 ## Set up each client
 
@@ -125,7 +125,7 @@ Install bd-lite on the client as in [Install](/bd-lite/get-started/install/), th
 bd-lite setup --server-url <url>
 ```
 
-This writes the client config, puts `bd` on PATH and connects the [AI tools](/bd-lite/how-it-works/agents/) you pick. It installs no server autostart and no backup job on the client, and it asks no board question. It ends with `Done. bd-lite uses the server at <url>.`, plus a warning when that server does not answer yet.
+This writes the client config and puts `bd` on PATH. It also connects the [AI tools](/bd-lite/how-it-works/agents/) you pick. It skips the server autostart, the backup job and the board question on a client. It ends with `Done. bd-lite uses the server at <url>.`, plus a warning when that server does not answer yet.
 
 Setup asks for the token. Press Enter when the server has none. With `--yes` it asks nothing and takes the token from `BD_LITE_TOKEN`, or keeps the saved one:
 
@@ -133,13 +133,13 @@ Setup asks for the token. Press Enter when the server has none. With `--yes` it 
 BD_LITE_TOKEN=<server token> bd-lite setup --server-url <url> --yes
 ```
 
-Check the connection with `bd-lite status`. `reachable: True` means the client talks to the server.
+Check the connection with `bd-lite status`. `reachable: True` means the client finds the server. When the output also has a line `token: missing or wrong`, `bd` does not work yet: fix `token` in [the client config file](#the-client-config-file).
 
 Running `bd-lite setup` again keeps the saved server and token.
 
 ### The client config file
 
-Only setup reads `BD_LITE_TOKEN`. Normal `bd` calls read `token` from `~/.bd-lite/config.json`. `BD_LITE_CONFIG_HOME` moves that folder. The same file holds `real_bd` and the repo `roots` list. The connection fields look like this:
+Only setup reads `BD_LITE_TOKEN`. Normal `bd` calls read `token` from `~/.bd-lite/config.json`. `BD_LITE_CONFIG_HOME` moves that folder. `real_bd` and the repo `roots` list are in the same file. The connection fields look like this:
 
 ```json
 {
@@ -148,7 +148,7 @@ Only setup reads `BD_LITE_TOKEN`. Normal `bd` calls read `token` from `~/.bd-lit
 }
 ```
 
-Keep the other fields when you edit the file by hand.
+Keep the other fields when you edit the file by hand. On Linux and macOS, run `chmod 600 ~/.bd-lite/config.json` after you add a token, so other users cannot read it.
 
 To run the server on this machine after all, remove `server_url`, `server_elsewhere` and `token` from `config.json` and run `bd-lite setup`.
 
@@ -159,16 +159,16 @@ The client names a repo by the folder name of its git root. It sends no path. A 
 What that means for you:
 
 - Clone a repo under the same folder name on each machine.
-- Two unrelated repos with the same folder name would share one set of issues on the server. Rename one of the folders before you register it.
+- Two unrelated repos with the same folder name would share one set of items on the server. Rename one of the folders before you register it.
 - Register a new repo once, with `bd init` in its checkout. On the second machine the same folder name finds the existing registration, so do not run `bd init` again there.
 
-The prefix for issue IDs comes from the folder name, with characters other than letters, digits, `_` and `-` replaced or dropped. `--prefix <prefix>` sets your own.
+The prefix for item IDs comes from the folder name. bd-lite replaces or drops characters other than letters, digits, `_` and `-`. `--prefix <prefix>` sets your own.
 
-`bd-lite add-repo <name> <prefix>` registers a repo by name without a checkout. It imports no issues. For a repo that already holds beads data, use [Switching from beads](/bd-lite/guides/switching/). That page also explains how clients cache a repo's [mode](/bd-lite/guides/switching/#modes).
+`bd-lite add-repo <name> <prefix>` registers a repo by name without a checkout. It imports no items. For a repo that already has beads data, use [Switching from beads](/bd-lite/guides/switching/). That page also explains how clients cache a repo's [mode](/bd-lite/guides/switching/#modes).
 
 ## Host and Origin checks
 
-These checks protect a server on your own machine from web pages in your browser. You meet them as a 403 when something is set up wrong.
+These checks protect a server on your own machine from web pages in your browser. You get a 403 from them when something is set up wrong.
 
 | Answer | Cause | Fix |
 | --- | --- | --- |
@@ -178,8 +178,12 @@ These checks protect a server on your own machine from web pages in your browser
 
 The exact rules:
 
-- The host check is there to stop DNS rebinding. The port in a Host header plays no part in it.
+- The host check stops DNS rebinding. It ignores the port in the Host header.
 - A write with an Origin header passes when the Origin uses HTTP or HTTPS and equals the request Host, port included.
 - For a host in `BD_LITE_ALLOWED_HOSTS` the port may differ.
-- A page on `127.0.0.1` at another port is refused.
+- The server refuses a page on `127.0.0.1` at another port.
 - The `bd` client sends no Origin header.
+
+## Rare cases
+
+A tunnel client that was set up with version 0.6.0 or older does not remember that the server is elsewhere. Run setup on it with `--server-url` once more.

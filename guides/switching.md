@@ -1,15 +1,15 @@
 # Switching from beads
 
-You keep the `bd` command, your issue IDs and your history. Your agents keep running `bd ready`, `bd update --claim` and `bd close` as before. The issues move out of the Dolt database in each repo and into one SQLite database behind a small server on your machine.
+You keep the `bd` command, your item IDs and your history. Your agents keep running `bd ready`, `bd update --claim` and `bd close` as before. The items move out of the Dolt database in each repo and into one SQLite database behind a small server on your machine.
 
 The move is a copy. Your `.beads` folder stays as it is, and one command copies a repo back to beads.
 
-The first half of this page helps you decide. The commands start at [What a trial costs you](#what-a-trial-costs-you).
+To skip to the commands, go to [Before you try it](#before-you-try-it).
 
 ## What stays the same
 
 - The `bd` commands agents use day to day. [Commands](/bd-lite/reference/commands/) has the full list of commands and flags. The JSON output matches beads 1.3.1.
-- Issue IDs, prefixes, labels, deps, comments, memories and the event history. The switch copies all of them.
+- Item IDs, prefixes, labels, deps, comments, memories and the event history. The switch copies all of them.
 - The export format. `bd export` writes the same JSONL as beads, which is also your way out.
 - Old scripts and git hooks. `bd dolt push`, `bd dolt pull` and `bd dolt remote` print `bd-lite: no sync needed` and exit 0. `bd hooks run` exits 0 without output.
 
@@ -21,7 +21,7 @@ The first half of this page helps you decide. The commands start at [What a tria
 | What must run | Nothing | The bd-lite server. Setup installs it as a user service |
 | Several machines | Dolt push and pull, or a shared server | All machines talk to the same server. See [Several machines](/bd-lite/guides/several-machines/) |
 | Backups | To a folder or DoltHub | Nightly to a local folder. You can add [Azure](/bd-lite/guides/backup/#azure-blob), [S3](/bd-lite/guides/backup/#s3-cloudflare-r2-backblaze-b2-minio) or [git](/bd-lite/guides/backup/#git) |
-| Issue types and statuses | You can add your own | Types are `task`, `bug`, `feature`, `chore`, `epic` and `signal`. Statuses are `open`, `in_progress`, `blocked`, `deferred` and `closed` |
+| Item types and statuses | You can add your own | A fixed list of [types](/bd-lite/how-it-works/items/#types) and [statuses](/bd-lite/how-it-works/items/#statuses) |
 
 ## What you lose
 
@@ -29,15 +29,15 @@ Stay on beads if you depend on one of these. bd-lite is a plain tracker and leav
 
 | beads feature | In bd-lite |
 | --- | --- |
-| Workflows: molecules, formulas, gates and the wisp commands | Not there. Parents group steps and deps put them in order. A dep on an item labeled `human` is a wait on a person, and `bd human list` shows those. Ephemeral items (`bd create --ephemeral`) still exist and stay out of normal lists |
-| Branches, merges and federation of the item data | Not there. One server holds the data, so there is nothing to sync or merge. `bd dolt` subcommands other than `push`, `pull` and `remote` are refused |
+| Workflows: molecules, formulas, gates and the wisp commands | Not there. Parents group steps and deps put them in order. A dep on an item labeled `human` means the work waits for a person, and `bd human list` shows those items. [Ephemeral items](/bd-lite/how-it-works/items/#ephemeral-items-and-signals) still exist |
+| Branches, merges and federation of the item data | Not there. One server has the data, so there is nothing to sync or merge. bd-lite refuses `bd dolt` subcommands other than `push`, `pull` and `remote` |
 | Sync with GitHub, GitLab, Jira, Linear, Azure DevOps and Notion | Not there |
 | Messages between agents | Not there |
 | Work without a running server | Not possible. With the server down, `bd` prints `bd-lite server not reachable at http://127.0.0.1:8790` and exits 1 |
-| Issues that travel with the git repo | Issues live on your server. Someone who clones the repo gets none of them |
-| Custom issue types and statuses | Items with such a value are copied as they are. `bd create` refuses a type outside the fixed list |
+| Items that travel with the git repo | Items are on your server. Someone who clones the repo gets none of them |
+| Custom item types and statuses | The switch copies items with such a value as they are. `bd create` refuses a type outside the fixed list |
 | Compaction and history squash | Not there. The SQLite database stays small without it |
-| `bd worktree` | Refused with a pointer to `git worktree`, which does the job |
+| `bd worktree` | bd-lite refuses it and points you to `git worktree`, which does the job |
 
 A command bd-lite does not know fails with exit code 2 and a clear line:
 
@@ -53,30 +53,22 @@ bd-lite logs each of these calls, and `bd-lite status` lists them, so you can se
 ## What you gain
 
 - A board in your browser, built in, where you follow and edit the work. See [Board](/bd-lite/how-it-works/board/).
-- Files on an item: images, PDFs and Markdown. See [attachments](/bd-lite/how-it-works/board/#attachments).
+- Files on an item: images, PDFs and Markdown. See [attachments](/bd-lite/how-it-works/items/#attachments).
 - Speed. `bd list` and `bd ready` ran two to three times as fast as beads 1.3.1 on the same data. [Speed](/bd-lite/reference/speed/) has the numbers and the script to measure your own machine.
 
-### Files on an item
+<span id="what-a-trial-costs-you"></span>
 
-The board shows the files attached to an item as a row of previews. Open the picture to see it full size.
-
-<figure class="board-figure">
-<a href="../../images/item-attachments-wide-light.png" class="board-shot board-shot-light" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/item-attachments-phone-light.png" /><img src="../../images/item-attachments-wide-light.png" alt="A board item with an image and a Markdown file attached" loading="lazy" /></picture></a>
-<a href="../../images/item-attachments-wide-dark.png" class="board-shot board-shot-dark" target="_blank" rel="noopener"><picture><source media="(max-width: 56rem)" srcset="../../images/item-attachments-phone-dark.png" /><img src="../../images/item-attachments-wide-dark.png" alt="A board item with an image and a Markdown file attached" loading="lazy" /></picture></a>
-<figcaption>A sample item with an image and a Markdown file attached.</figcaption>
-</figure>
-
-## What a trial costs you
+## Before you try it
 
 You can run both side by side. A repo is in tracker mode or in beads mode. In tracker mode `bd` keeps its items in bd-lite. In beads mode `bd` passes each call on to your beads `bd`. So you can move one repo, work in it for a week and leave the others on beads.
 
 What you need first:
 
 - bd-lite installed, see [Install](/bd-lite/get-started/install/). At setup, answer no to `You use beads now. Switch to bd-lite?` to keep all repos on beads until you move them yourself.
-- Your beads `bd` kept on the machine. The switch uses it to read and write the Dolt data. If it sits in the uv bin folder, [move it first](/bd-lite/get-started/install/#a-beads-bd-in-the-uv-bin-folder).
-- The path of that beads `bd` saved as `real_bd`. Setup finds it on PATH. To set it by hand, run `bd-lite init-config --real-bd '<beads bd path>'`. bd-lite's own `bd` is refused in that role.
+- Your beads `bd` kept on the machine. The switch uses it to read and write the Dolt data. If it is in the uv bin folder, [move it first](/bd-lite/get-started/install/#a-beads-bd-in-the-uv-bin-folder).
+- The path of that beads `bd` saved as `real_bd`. Setup finds it on PATH. To set it by hand, run `bd-lite init-config --real-bd '<beads bd path>'`. bd-lite refuses its own `bd` as `real_bd`.
 
-Run switches on the machine that holds the repo checkouts. The server stores each repo's mode, so one switch holds for the clients on all your machines.
+Run switches on the machine that has the repo checkouts. The server stores each repo's mode, so one switch counts for the clients on all your machines.
 
 ## Look first, change nothing
 
@@ -129,7 +121,7 @@ The report looks for `bd` calls in these places:
 - In each repo: `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/` and `scripts/`.
 - In your user hook files: `~/.claude/settings.json`, `~/.claude/settings.local.json`, `~/.codex/hooks.json` and `~/.codex/config.toml`.
 
-Answer no and you get `bd-lite: switch stopped, nothing changed`. `--yes` skips the question and still prints the report. Without a terminal `--yes` is required:
+Answer no and you get `bd-lite: switch stopped, nothing changed`. `--yes` skips the question and still prints the report. Without a terminal you have to pass `--yes`:
 
 ```bash
 bd-lite switch tracker --repo . --yes
@@ -137,7 +129,7 @@ bd-lite switch tracker --repo . --yes
 
 ## Move all repos
 
-Save the parent folders that hold your repos, then switch:
+Save the parent folders of your repos, then switch:
 
 ```bash
 bd-lite init-config --roots '<repo parent folder>'
@@ -149,7 +141,7 @@ How `--all` finds your repos:
 - It looks one level below each root for folders with a beads database (`.beads/metadata.json`).
 - Join several roots with the PATH separator of your system: a colon on Linux and macOS, a semicolon on Windows.
 - `BD_LITE_ROOTS` overrides the saved roots. `switch --roots '<folders>'` overrides both for that call.
-- Two repos with the same folder name under different roots are refused.
+- The switch refuses two repos with the same folder name under different roots.
 
 A successful `--all` switch also changes these:
 
@@ -161,16 +153,14 @@ Repos still in beads mode keep working, since calls that bd-lite passes on to be
 
 ## What the switch does
 
-You do not need this section to switch. It is here for when you want to know what happens to your data.
-
 On the way to tracker:
 
 1. The server stops taking writes and sets the target modes. A `bd` write in these seconds gets `tracker is read-only (a switch is running or writes are off), retry later. With no switch running, run: bd-lite writable on`.
-2. The switch waits 32 s, until no client on any machine can still hold an old mode in its cache.
-3. It pulls each repo that has a Dolt remote, then exports its issues and events with your beads `bd`.
+2. The switch waits 32 s. After that, no client on any machine can still have an old mode in its cache.
+3. It pulls each repo that has a Dolt remote, then exports its items and events with your beads `bd`.
 4. It saves that export as `issues.jsonl` and `events.jsonl` under `~/.bd-lite/server/switch-backups/<repo>/<time>/` on the machine that runs the switch. `BD_LITE_HOME` moves that base folder. The files stay until you delete them.
 5. It copies all selected repos in one server transaction.
-6. It compares the counts of issues, labels, deps and comments on both sides, and the number of new events. A difference stops the switch.
+6. It compares the counts of items, labels, deps and comments on both sides, and the number of new events. A difference stops the switch.
 
 When a step fails, the switch puts the old modes back and turns writes on again, as long as the server confirms that. If it cannot, the message says so.
 
@@ -182,16 +172,16 @@ None of this removes your Dolt data. The `.beads` folder stays in the repo.
 
 | Message | What to do |
 | --- | --- |
-| `no beads bd: real_bd is not set or missing in <config.json>` | Run `bd-lite init-config --real-bd '<beads bd path>'`. Nothing was changed |
+| `no beads bd: real_bd is not set or missing in <config.json>` | Run `bd-lite init-config --real-bd '<beads bd path>'`. The switch changed nothing |
 | `the switch asks to go on after its report. Run it in a terminal, or pass --yes.` | Add `--yes` |
 | `no repo roots. Run bd-lite init-config --roots <folders> or set BD_LITE_ROOTS.` | Save the roots, or use `--repo` |
 | `<repo>: found under two roots (...)` | Rename or move one of the two folders |
-| `a switch is already running (lock <path>)` | Wait for the other switch. A lock whose process is gone is taken over |
+| `a switch is already running (lock <path>)` | Wait for the other switch. If the process behind the lock is gone, your switch takes the lock over |
 | `the last switch to tracker did not finish, run it again` | Rerun the same command from the same machine |
 | `<repo>: counts differ after the switch: ...` | The modes are back as they were. Rerun, and compare the two sides with `--dry-run` if it happens again |
 | `... Writes are still off: run bd-lite writable on.` | Read the rest of the message first, then run that command |
 
-Progress is kept in `switch.json` in the client config folder, normally `~/.bd-lite`.
+The switch keeps its progress in `switch.json` in the client config folder, normally `~/.bd-lite`.
 
 - A switch to tracker that stopped mid-copy: follow [Interrupted switch to tracker](/bd-lite/guides/restore/#interrupted-switch-to-tracker) and keep both copies until that is done.
 - A stopped switch to beads: run it again. Its imports update by ID.
@@ -205,17 +195,17 @@ bd-lite switch beads --all
 
 The first copies one repo back, the second all of them. Both need the beads `bd` saved as `real_bd`. With `--all`, each repo in bd-lite needs a checkout under your roots, or the switch stops with `in bd-lite but not under the roots: <names>`.
 
-Know this before you go back:
+Before you go back:
 
-- Attachments stay behind in `tracker.db`. The JSONL that goes to beads does not hold them. Save the ones you need with `bd attachment get <id> <name> --out <path>`.
+- Attachments stay behind in `tracker.db`. The JSONL that goes to beads does not include them. Save the ones you need with `bd attachment get <id> <name> --out <path>`.
 - A repo you created in bd-lite has no beads database. The switch runs the beads `bd init --prefix` for it, with the prefix from the server.
 - The switch adds `signal` to `types.custom` in beads, since beads refuses to import a type it does not know.
-- Labels, deps and memories you removed in bd-lite are removed in beads too, for the items bd-lite holds. Items that exist only in Dolt are left alone.
+- If you removed labels, deps or memories in bd-lite, the switch removes them in beads too, for the items bd-lite has. It does not touch items that exist only in Dolt.
 - If beads has a newer version of an item, the switch stops with `beads has newer rows than bd-lite, not imported: <ids>`.
 
 The switch can end with a warning such as `no Dolt remote, push skipped` or `push failed: ...`. The copy is then in your local Dolt database and goes out with the next push.
 
-To remove bd-lite after that, see [Uninstall](/bd-lite/guides/operations/#uninstall).
+To remove bd-lite after that, see [Uninstall](/bd-lite/guides/upgrade-and-uninstall/#uninstall).
 
 ## Switch from a backup
 
@@ -226,13 +216,13 @@ bd-lite switch beads --all --from-backup
 bd-lite switch beads --repo . --from-backup '<backup day folder>'
 ```
 
-Without a folder it takes the newest local nightly backup under `~/.bd-lite/server/backups`. That includes a complete older snapshot left by a backup that was interrupted. Run it on a machine where that backup folder is present.
+Without a folder it takes the newest local nightly backup under `~/.bd-lite/server/backups`. That includes a complete older snapshot left by a backup that was interrupted. Run it on a machine that has that backup folder.
 
-- It imports the JSONL by issue ID and checks the counts.
-- It cannot make a new beads database, since a backup holds no prefix. A repo that was created in bd-lite and never had a `.beads` folder is refused.
+- It imports the JSONL by item ID and checks the counts.
+- It cannot make a new beads database, since a backup has no prefix. It refuses a repo that you created in bd-lite and that never had a `.beads` folder.
 - It refuses rows that beads reports as newer. Keep your current exports and sort out those items before you try again.
-- A server that does answer is left read only.
-- With `--all`, the local `mode` file becomes `beads` and the old mode cache is removed.
+- If the server does answer, the switch leaves it read only.
+- With `--all`, the switch sets the local `mode` file to `beads` and removes the old mode cache.
 
 [Restore](/bd-lite/guides/restore/) has the same steps by hand, and the other recovery cases.
 
@@ -252,5 +242,5 @@ The server refuses writes to a repo in beads mode, and the board shows it read o
 How the client caches modes:
 
 - It keeps them for 30 s in `modes.json` in the client config folder.
-- It asks again at once when a write comes back with the news that the repo moved to beads.
+- It asks again at once when the server refuses a write because the repo moved to beads.
 - When the server does not answer, it uses its last cache for that server. With no cache it reads the local `mode` file.
