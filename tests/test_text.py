@@ -31,7 +31,8 @@ class TextTest(unittest.TestCase):
 
     def test_empty_texts(self):
         self.assertEqual(text.list_text([]), "No issues found.\n")
-        self.assertEqual(text.ready_text([], True), "\n✨ No ready work found (all issues have blocking dependencies)\n\n")
+        self.assertEqual(text.ready_text([], True),
+                         "\n✨ No ready work found (the rest is blocked, waiting, deferred or in progress)\n\n")
         self.assertEqual(text.ready_text([], False), "\n✨ No open work\n\n")
         self.assertEqual(text.human_text(None), "No human-needed beads found.\n")
         self.assertEqual(text.memories_text([], ""), "No memories stored. Use 'bd remember \"insight\"' to add one.\n")
@@ -40,12 +41,14 @@ class TextTest(unittest.TestCase):
         self.assertTrue(text.ready_text([item("gx-a", "Human question")], True).startswith(
             "○ gx-a P1 Human question\n\n" + "-" * 80 + "\nReady: 1 issues with no active blockers\n\nStatus:"))
 
-    def test_memories_and_stats_text(self):
+    def test_memories_text(self):
         self.assertEqual(text.memories_text([{"key": "a-fact-to-keep", "value": "a fact to keep"}], ""),
                          "Memories (1):\n\n  a-fact-to-keep\n    a fact to keep\n\n")
+
+    def test_stats_text_with_an_older_server(self):
         summary = {"total_issues": 5, "open_issues": 2, "in_progress_issues": 0, "blocked_issues": 1,
-                   "closed_issues": 3, "ready_issues": 1}
-        self.assertIn("  Total Issues:           5\n  Open:                   2\n", text.stats_text({"summary": summary}))
+                   "deferred_issues": 0, "closed_issues": 3, "ready_issues": 1}
+        self.assertIn("  Blocked (status):       ?\n", text.stats_text({"summary": summary}))
 
     def test_search_text_line(self):
         found = [item("gx-4id", "Second task", priority=3, issue_type="bug", assignee="Lock", labels=["area:ui", "x1"])]

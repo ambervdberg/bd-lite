@@ -4,6 +4,27 @@ All notable changes to this project are recorded here, following Keep a Changelo
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
+### Added
+
+- A short flag takes an attached value, such as `-p1` or `-p=1`.
+- Cards show a paperclip with the number of attached files, and bugs get a red type chip.
+- `bd status` also counts deferred issues, and counts status blocked apart from blocked by a dep.
+
+### Changed
+
+- Cards show the issue type before the id.
+- The arrows on the Deferred and Closed lanes are larger.
+
+### Fixed
+
+- `bd blocked` says when issues have status blocked without an open dep, and `bd list` says when it hides closed issues.
+- Long link rows on an opened item wrap and no longer run past the card edge.
+- Escape cancels a drag, and the column buttons show their whole focus ring.
+- Keyboard focus stays on an opened item after removing a link, and the top bar and error bar no longer cover it.
+- The focus ring of a folded lane no longer overlaps its count.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

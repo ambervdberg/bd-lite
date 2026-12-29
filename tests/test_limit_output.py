@@ -5,6 +5,7 @@ from unittest import mock
 from helpers import ClientCase
 
 from bd_lite.client import commands, text
+from bd_lite.server import writes
 
 
 COMMANDS = (("ready",), ("list",), ("search", "Limit task"), ("query", "status=open"))
@@ -12,6 +13,15 @@ NOTE = "... more rows, use --limit 0 to see all\n"
 
 
 class LimitOutputTest(ClientCase):
+    def test_list_closed_notice_follows_truncation_notice(self):
+        self.create()
+        self.create()
+        closed = self.create()
+        self.db.write(lambda c: writes.close(c, "gx", "Claude", [closed]))
+        out, err, code = self.bd("list", "--limit", "1")
+        self.assertEqual((err, code), ("", 0))
+        self.assertTrue(out.endswith(NOTE + "Closed issues are not shown. Add --all to see them.\n"))
+
     def test_limits_plain_and_json(self):
         for number in range(51):
             self.create(title=f"Limit task {number}", description="Details")

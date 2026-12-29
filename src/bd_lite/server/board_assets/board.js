@@ -108,6 +108,19 @@ function syncOpenPanel() {
   syncError();
 }
 
+// The top bar and error bar of an opened item are sticky and change height, so focus scrolling keeps both free.
+if (typeof ResizeObserver !== 'undefined') {
+  const head = document.querySelector('#detail .panel-head');
+  const error = document.getElementById('d-error');
+  const observer = new ResizeObserver(() => {
+    for (const [name, bar] of [['head', head], ['error', error]]) {
+      document.documentElement.style.setProperty('--detail-' + name + '-height', bar.getBoundingClientRect().height + 'px');
+    }
+  });
+  observer.observe(head);
+  observer.observe(error);
+}
+
 function columnOf(issue) {
   return state.ready.has(issue.id) ? 'ready' : statusOf(issue);
 }
@@ -249,13 +262,20 @@ function cardFor(issue) {
   card.dataset.id = issue.id;
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.setAttribute('aria-label', issue.id + ' ' + issue.title);
+  const count = issue.attachment_count;
+  const filesLabel = count ? count + (count === 1 ? ' attachment' : ' attachments') : '';
+  card.setAttribute('aria-label', issue.id + ' ' + issue.title + (filesLabel ? ', ' + filesLabel : ''));
   const meta = document.createElement('div');
   meta.className = 'meta';
   const badge = issue.priority <= 1 ? 'prio-slot prio prio' + issue.priority : 'prio-slot';
-  meta.append(span(badge, 'P' + issue.priority), span('bead-id', issue.id));
+  meta.append(span(badge, 'P' + issue.priority));
   // A signal shows its type as the chip below, so the meta line leaves it out.
-  if (issue.issue_type !== 'signal') meta.append(span(['epic', 'feature'].includes(issue.issue_type) ? 'chip type-chip' : '', issue.issue_type));
+  if (issue.issue_type !== 'signal') {
+    const kind = issue.issue_type;
+    const typeClass = kind === 'bug' ? 'chip type-chip bug-chip' : ['epic', 'feature'].includes(kind) ? 'chip type-chip' : '';
+    meta.append(span(typeClass, kind));
+  }
+  meta.append(span('bead-id', issue.id));
   const title = document.createElement('div');
   title.className = 'title';
   // renderInlineMarkdown escapes the title and adds only code, bold and italic tags.
@@ -268,10 +288,25 @@ function cardFor(issue) {
     row.append(...chips);
     card.append(row);
   }
-  if (issue.assignee) {
+  if (issue.assignee || count) {
     const who = document.createElement('div');
     who.className = 'who';
-    who.append(avatarFor(issue.assignee));
+    if (count) {
+      const files = span('files', count);
+      files.title = filesLabel;
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      for (const [name, value] of Object.entries({
+        width: '14', height: '14', viewBox: '0 0 24 24', stroke: 'currentColor', fill: 'none',
+        'stroke-width': '2', 'stroke-linecap': 'round', 'aria-hidden': 'true',
+      })) svg.setAttribute(name, value);
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M15 7l-7 7a2.1 2.1 0 0 0 3 3l8-8a4.25 4.25 0 0 0-6-6l-9 9a6.36 6.36 0 0 0 9 9l8-8');
+      svg.append(path);
+      files.prepend(svg);
+      who.append(files);
+    }
+    if (issue.assignee) who.append(avatarFor(issue.assignee));
     card.append(who);
   }
   const handle = span('handle edit', '⠿');
@@ -554,6 +589,10 @@ byId('clear-filters').addEventListener('click', () => {
 byId('colnav').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (button) showPhoneColumn(button.dataset.status);
+});
+byId('colnav').addEventListener('focusin', event => {
+  const button = event.target.closest('button');
+  if (button && button.matches(':focus-visible')) button.scrollIntoView({block: 'nearest', inline: 'nearest'});
 });
 
 function showNewVersion(version, running) {
@@ -959,7 +998,21 @@ function removeButton(thing, id, onRemove) {
   remove.textContent = '✕';
   remove.title = 'Remove';
   remove.setAttribute('aria-label', 'Remove ' + thing + ' ' + id);
-  remove.addEventListener('click', onRemove);
+  // The rebuilt list loses focus, so it goes to the row now in this place, or to + Add.
+  remove.addEventListener('click', async () => {
+    const open = state.open;
+    const list = remove.closest('ul');
+    const index = [...list.children].indexOf(remove.closest('li'));
+    // A failed removal keeps the row, so focus stays where it is.
+    if (!(await onRemove()) || state.open !== open) return;
+    // The user may have moved on while the write ran.
+    const links = list.closest('.links');
+    if (document.activeElement !== document.body && !links.contains(document.activeElement)) return;
+    const buttons = [...list.querySelectorAll('.link-remove')];
+    const rows = [...list.children];
+    const next = buttons.find(button => rows.indexOf(button.closest('li')) >= index) || buttons.at(-1);
+    (next || links.querySelector('.add-link')).focus();
+  });
   return remove;
 }
 
@@ -1017,6 +1070,9 @@ function familyRow(dep, thing, issueId, dependsOn, repo, openRepo) {
 
 // Parent-child edges get the Parent and Children lists, so the Dependencies list leaves them out.
 function renderDeps(item, repo) {
+  const focused = document.activeElement;
+  const list = focused.matches('.link-remove') ? focused.closest('ul') : null;
+  const label = list && focused.getAttribute('aria-label');
   renderFamily(item, repo);
   const dependencies = (item.dependencies || []).filter(dep => !isFamily(dep));
   const dependents = (item.dependents || []).filter(dep => !isFamily(dep));
@@ -1024,6 +1080,10 @@ function renderDeps(item, repo) {
     ...dependencies.map(dep => depRow(dep, 'Waits on', item.id, dep.id, repo, repo)),
     // A "needed by" dep belongs to the dependent, so its removal goes to the dependent's repo.
     ...dependents.map(dep => depRow(dep, 'Needed by', dep.id, item.id, repoOfId(dep.id), repo)));
+  if (list) {
+    const replacement = [...list.querySelectorAll('.link-remove')].find(button => button.getAttribute('aria-label') === label);
+    if (replacement) replacement.focus({preventScroll: true});
+  }
 }
 
 function renderFamily(item, repo) {
@@ -1338,6 +1398,14 @@ byId('backdrop').addEventListener('click', closePanels);
 byId('d-save').addEventListener('click', saveDetail);
 byId('d-comment-add').addEventListener('click', addComment);
 byId('d-dep-add').addEventListener('click', addDependency);
+// Chrome leaves a tall text box under the sticky bars when its caret already shows, so Tab brings the box out.
+byId('d-body').addEventListener('keyup', event => {
+  // A hidden error bar measures 0. The 4px is the focus ring.
+  const bottom = Math.max(...[document.querySelector('#detail .panel-head'), byId('d-error')].map(bar => bar.getBoundingClientRect().bottom));
+  if (event.key === 'Tab' && event.target.getBoundingClientRect().top < bottom + 4) {
+    event.target.scrollIntoView({block: 'nearest'});
+  }
+});
 byId('d-parent-set').addEventListener('click', setParent);
 byId('d-child-add').addEventListener('click', addChild);
 // Enter in an id field runs that field's action.

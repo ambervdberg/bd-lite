@@ -197,7 +197,7 @@ def show(conn: sqlite3.Connection, prefix: str, issue_ids: list[str], *, include
 
 
 def blocked(conn: sqlite3.Connection, prefix: str, *, parent: str = "", labels=(), labels_any=(),
-            exclude_labels=()) -> list[dict]:
+            exclude_labels=(), unlisted: bool = False) -> list[dict]:
     blocked_set = blocked_ids(conn, prefix)
     descendants = set()
     if parent:
@@ -212,10 +212,16 @@ def blocked(conn: sqlite3.Connection, prefix: str, *, parent: str = "", labels=(
                         "ORDER BY priority, created_at DESC, rowid DESC", (prefix,)).fetchall()
     out = []
     for row in rows:
-        if row["id"] not in blocked_set or (parent and row["id"] not in descendants):
+        by_dep = row["id"] in blocked_set
+        if by_dep == unlisted or (unlisted and row["status"] != "blocked"):
+            continue
+        if parent and row["id"] not in descendants:
             continue
         have = set(issue_json.labels_of(conn, row["id"]))
         if not set(labels) <= have or (labels_any and not have.intersection(labels_any)) or have.intersection(exclude_labels):
+            continue
+        if unlisted:
+            out.append(issue_json.list_item(conn, row))
             continue
         targets = [r[0] for r in conn.execute(
             "SELECT d.depends_on_id FROM deps d JOIN issues t ON t.id = d.depends_on_id "
@@ -356,6 +362,7 @@ def stats(conn: sqlite3.Connection, prefix: str) -> dict:
         "open_issues": by_status["open"],
         "pinned_issues": by_status["pinned"],
         "ready_issues": len(ready(conn, prefix, limit=0)),
+        "status_blocked_issues": by_status["blocked"],
         "total_issues": len(rows),
     }
     return {"schema_version": 1, "summary": summary}

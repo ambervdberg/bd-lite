@@ -592,16 +592,16 @@ class BoardPollTest(PageScriptCase):
         """, routes(issues))
         self.assertEqual(result, ["prio-slot prio prio0", "prio-slot prio prio1", "prio-slot", "prio-slot", "prio-slot"])
 
-    def test_card_meta_shows_priority_then_id_then_type(self):
+    def test_card_meta_shows_priority_then_type_then_id(self):
         issues = [issue(f"dm-p{priority}", "Priority", priority=priority, issue_type=kind)
                   for priority, kind in enumerate(["task", "bug", "feature", "epic", "chore"])]
         result = run_page(page(), r"""
           return [...document.querySelectorAll('.card .meta')].map(meta =>
             [...meta.children].map(child => child.textContent));
         """, routes(issues))
-        self.assertEqual(result, [["P0", "dm-p0", "task"], ["P1", "dm-p1", "bug"],
-                                  ["P2", "dm-p2", "feature"], ["P3", "dm-p3", "epic"],
-                                  ["P4", "dm-p4", "chore"]])
+        self.assertEqual(result, [["P0", "task", "dm-p0"], ["P1", "bug", "dm-p1"],
+                                  ["P2", "feature", "dm-p2"], ["P3", "epic", "dm-p3"],
+                                  ["P4", "chore", "dm-p4"]])
 
     def test_read_only_banner_copy(self):
         result = run_page(page(), r"""return $('banner').textContent;""", routes())
@@ -911,6 +911,31 @@ class BoardDetailTest(PageScriptCase):
         self.assertEqual(result, {"hidden": False, "title": "Open task", "labels": "ui", "status": "open",
                                   "description": "Body text", "deps": ["Working"],
                                   "comments": ["First note"]})
+
+    def test_card_attachment_counts_and_bug_chip(self):
+        answers = detail_routes()
+        answers["/api/r/demo/list"]["body"] = [
+            dict(ISSUES[0], attachment_count=1, issue_type="bug"),
+            dict(ISSUES[1], attachment_count=3),
+            ISSUES[2],
+        ]
+        result = run_page(page(), CARD + r"""
+          const one = card('dm-a1'), three = card('dm-b2'), none = card('dm-c3');
+          const files = item => {
+            const count = item.querySelector('.files');
+            return [count.title, count.textContent, item.getAttribute('aria-label')];
+          };
+          const clip = one.querySelector('.files svg[aria-hidden="true"]');
+          clip.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
+          await settle();
+          return {one: files(one), three: files(three), noRow: !none.querySelector('.who'),
+                  avatarLast: three.querySelector('.who').lastElementChild.classList.contains('avatar'),
+                  bug: !!one.querySelector('.meta .type-chip.bug-chip'), task: !!three.querySelector('.meta .type-chip'),
+                  opened: !$('detail').hidden};
+        """, answers)
+        self.assertEqual(result, {"one": ["1 attachment", "1", "dm-a1 Open task, 1 attachment"],
+                                  "three": ["3 attachments", "3", "dm-b2 Working, 3 attachments"],
+                                  "noRow": True, "avatarLast": True, "bug": True, "task": False, "opened": True})
 
     def test_detail_shows_the_defer_date_only_for_a_deferred_bead(self):
         parked = issue("dm-a1", "Parked", status="deferred", defer_until="2026-11-03T00:00:00Z")
@@ -1444,6 +1469,85 @@ def dep(op: str, child: str, parent: str, dep_type: str = "parent-child") -> dic
 
 
 class BoardFamilyTest(PageScriptCase):
+    def test_removing_a_link_focuses_within_its_list_after_rebuilds(self):
+        for list_id, field, kind, form in (
+            ("d-parent", "dependencies", "parent", "parent-form"),
+            ("d-children", "dependents", "child", "child-form"),
+            ("d-deps", "dependencies", "dependency", "dep-form"),
+        ):
+            for scenario, index, count, expected in (
+                ("next", 1, 3, f"Remove {kind} dm-r2"),
+                ("last", 2, 3, f"Remove {kind} dm-r1"),
+                ("empty", 0, 1, form),
+                ("failed", 1, 3, f"Remove {kind} dm-r1"),
+            ):
+                with self.subTest(list=list_id, scenario=scenario):
+                    links = [brief(f"dm-r{i}", f"Row {i}", "blocks" if kind == "dependency" else "parent-child")
+                             for i in range(count)]
+                    shown = {**SHOW[0], "dependencies": [], "dependents": [], field: links}
+                    answers = family_routes()
+                    answers["/api/r/demo/show"] = {"body": [shown]}
+                    answers["/api/r/demo/dep"] = {
+                        "status": 400 if scenario == "failed" else 200,
+                        "body": {"error": "Removal refused"} if scenario == "failed" else {},
+                    }
+                    result = run_page(page(), OPEN + r"""
+                      const list = $(data.list);
+                      const pressed = list.children[data.index].querySelector('.link-remove');
+                      pressed.focus();
+                      const fetch = window.fetch;
+                      window.fetch = (url, options = {}) => {
+                        if (url === '/api/r/demo/dep' && options.method === 'POST') {
+                          const shown = routes['/api/r/demo/show'].body[0];
+                          if (data.scenario !== 'failed') shown[data.field].splice(data.index, 1);
+                          page('renderDeps(' + JSON.stringify(shown) + ', "demo")');
+                          routes['/api/changes'].body = {seq: 8, issues: [{...shown, repo: 'demo'}]};
+                        }
+                        return fetch(url, options);
+                      };
+                      click(pressed);
+                      await settle();
+                      const focused = document.activeElement;
+                      return {target: focused.getAttribute('aria-label') || focused.getAttribute('aria-controls'),
+                        sameList: list.contains(focused) || focused.closest('.links') === list.closest('.links'),
+                        error: $('d-error').hidden ? '' : $('d-error').querySelector('.msg').textContent};
+                    """, answers, {"list": list_id, "field": field, "index": index, "scenario": scenario})
+                    self.assertEqual(result, {"target": expected, "sameList": True,
+                                              "error": "Removal refused" if scenario == "failed" else ""})
+
+    def test_removal_skips_rows_without_a_remove_button(self):
+        shown = {**SHOW[0], "dependencies": [],
+                 "dependents": [brief("dm-r0", "Known", "parent-child"),
+                                brief("unknown-r1", "Unknown", "parent-child")]}
+        answers = family_routes()
+        answers["/api/r/demo/show"] = {"body": [shown]}
+        result = run_page(page(), OPEN + r"""
+          const pressed = $('d-children').querySelector('.link-remove');
+          pressed.focus();
+          routes['/api/r/demo/show'].body[0].dependents.shift();
+          click(pressed);
+          await settle();
+          return document.activeElement.getAttribute('aria-controls');
+        """, answers)
+        self.assertEqual(result, "child-form")
+
+    def test_removal_does_not_focus_a_different_open_item(self):
+        result = run_page(page(), OPEN + r"""
+          const fetch = window.fetch;
+          let finish;
+          window.fetch = (url, options = {}) => url === '/api/r/demo/dep'
+            ? new Promise(resolve => { finish = () => resolve(fetch(url, options)); })
+            : fetch(url, options);
+          const pressed = $('d-deps').querySelector('.link-remove');
+          pressed.focus();
+          click(pressed);
+          await page('openDetail("dm-b2")');
+          finish();
+          await settle();
+          return {id: $('d-id').textContent, focus: document.activeElement.id};
+        """, family_routes())
+        self.assertEqual(result, {"id": "dm-b2", "focus": "d-heading"})
+
     def test_parent_and_children_have_their_own_lists(self):
         result = run_page(page(), OPEN + ROWS + r"""
           return {parent: rows('d-parent'), children: rows('d-children'), deps: rows('d-deps'),
@@ -1775,6 +1879,26 @@ class BoardFamilyLinkTest(PageScriptCase):
         self.assertNotRegex(css, r"ul\.plain li(?:>span)?\{")
         self.assertNotRegex(css, r"\.rel(?:-title)?\{")
 
+    def test_link_metadata_wraps_and_reserves_space_for_remove(self):
+        css = page().split("</style>", 1)[0]
+        rules = {
+            r"\.link-meta": ("flex-wrap:wrap", "position:relative", "gap:var(--space-1) var(--space-2)",
+                            "min-height:28px", "padding-right:calc(28px + var(--space-1))"),
+            r"\.link-meta \.rel-word": ("line-height:28px",),
+            r"#detail \.link-meta \.id-link": ("min-width:0", "max-width:100%", "white-space:normal",
+                                               "text-align:left", "overflow-wrap:anywhere", "line-height:1.3",
+                                               "padding-block:var(--space-1)"),
+            r"#detail \.link-meta \.link-remove": ("position:absolute", "top:0", "right:0",
+                                                   "height:28px", "min-height:28px"),
+        }
+        for selector, declarations in rules.items():
+            rule = re.search(selector + r"\{([^}]*)\}", css).group(1)
+            for declaration in declarations:
+                self.assertIn(declaration, rule)
+        remove = re.search(r"\.link-remove\{([^}]*)\}", css).group(1)
+        self.assertNotIn("margin-left", remove)
+        self.assertNotIn("margin-right", remove)
+
     def test_an_unknown_bead_shows_why_it_did_not_open(self):
         result = run_page(page(), OPEN + r"""
           routes['/api/r/demo/show'].body = [];
@@ -1979,8 +2103,65 @@ class BoardDetailLayoutTest(PageScriptCase):
 
     def test_phone_detail_buttons_keep_44px_touch_targets(self):
         phone = re.findall(r"@media\(max-width:720px\)\{\n(.*?)\n\}", page(), re.S)[-1]
-        self.assertIn("#detail .link-remove{width:44px;min-height:44px}", phone)
         self.assertIn("#detail .add-link,#detail .head-back{min-height:44px}", phone)
+        touch = re.findall(r"@media\(max-width:720px\),\(pointer:coarse\)\{\n(.*?)\n\}", page(), re.S)[-1]
+        self.assertIn(".link-meta{min-height:32px;padding-right:44px}", touch)
+        self.assertIn(".link-meta .rel-word{line-height:32px}", touch)
+        self.assertIn("#detail .link-meta .link-remove{top:-6px;width:44px;height:44px;min-height:44px;"
+                      "outline-offset:-2px}", touch)
+
+    def test_detail_scroll_padding_tracks_the_real_sticky_header_height(self):
+        html = page()
+        self.assertIn("scroll-padding-top:calc(var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-2))", html)
+        self.assertIn("#detail :is(.panel-head,#d-error) *{scroll-margin-top:calc((var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-2)) * -1)}", html)
+        self.assertIn("#detail #d-error{top:var(--detail-head-height,0px)}", html)
+        stub = """
+          window.ResizeObserver = class {
+            constructor(callback) { window.resizeDetailHead = callback }
+            observe(element) { (window.observedBars ||= []).push(element.id || element.className) }
+          }
+        """
+        html = html.replace("<script>", "<script>" + stub + "</script><script>", 1)
+        result = run_page(html, OPEN + r"""
+          const head = document.querySelector('#detail .panel-head');
+          let height = 64;
+          head.getBoundingClientRect = () => ({height});
+          $('d-error').getBoundingClientRect = () => ({height: 70});
+          const heights = [];
+          for (const width of [390, 1440]) {
+            window.innerWidth = width;
+            window.resizeDetailHead();
+            heights.push(document.documentElement.style.getPropertyValue('--detail-head-height'));
+            height += 48;
+            $('d-id').textContent = 'dm-' + 'long-id'.repeat(30);
+            window.resizeDetailHead();
+            heights.push(document.documentElement.style.getPropertyValue('--detail-head-height'));
+          }
+          return {heights, observed: window.observedBars,
+                  error: document.documentElement.style.getPropertyValue('--detail-error-height')};
+        """, detail_routes())
+        self.assertEqual(result, {"heights": ["64px", "112px", "112px", "160px"],
+                                  "observed": ["panel-head", "d-error"], "error": "70px"})
+
+    def test_tab_brings_a_control_out_from_under_the_top_bar(self):
+        result = run_page(page(), OPEN + r"""
+          document.querySelector('#detail .panel-head').getBoundingClientRect = () => ({bottom: 80});
+          const title = $('d-title');
+          let scrolls = 0;
+          title.scrollIntoView = () => scrolls++;
+          const counts = [];
+          for (const [top, key] of [[34, 'Tab'], [34, 'a'], [120, 'Tab']]) {
+            title.getBoundingClientRect = () => ({top});
+            title.dispatchEvent(new window.KeyboardEvent('keyup', {key, bubbles: true}));
+            counts.push(scrolls);
+          }
+          // Clear of the top bar but under the error bar.
+          $('d-error').getBoundingClientRect = () => ({bottom: 150});
+          title.dispatchEvent(new window.KeyboardEvent('keyup', {key: 'Tab', bubbles: true}));
+          counts.push(scrolls);
+          return counts;
+        """, detail_routes())
+        self.assertEqual(result, [1, 1, 1, 2])
 
     def test_description_has_no_height_cap(self):
         self.assertNotRegex(page(), r"#d-description[^{]*\{[^}]*max-height")
@@ -2096,7 +2277,7 @@ class BoardFullScreenTest(PageScriptCase):
         self.assertRegex(css, r"#detail\{position:static;[^}]*min-height:100vh")
         self.assertIn("body:has(#detail:not([hidden]))>:not(#detail){display:none}", css)
         self.assertIn("body:has(#detail:not([hidden])){height:auto;display:block", css)
-        self.assertIn("html:has(#detail:not([hidden])){height:auto}", css)
+        self.assertIn("html:has(#detail:not([hidden])){height:auto;scroll-padding-top:", css)
         wide = re.search(r"@media\(min-width:901px\)\{(.*?)\n\}", css, re.S).group(1)
         for part in ('grid-template-columns:minmax(0,1fr) 340px',
                      'grid-template-areas:"top side" "main side"', 'grid-template-rows:auto 1fr',
@@ -2341,6 +2522,17 @@ class BoardAvatarTest(PageScriptCase):
 
         for colour in palette:
             self.assertGreaterEqual((luminance("FFFFFF") + 0.05) / (luminance(colour) + 0.05), 4.5)
+
+
+def test_lane_arrows():
+    html = page()
+    assert "‹" not in html and "›" not in html
+    arrow = r'<svg aria-hidden="true" width="20"[^>]*><path d="M(?:9 5l7 7-7 7|15 5l-7 7 7 7)"></path></svg>'
+    assert len(re.findall(arrow, html)) == 4
+    assert len(re.findall(r'<button[^>]* class="rail"[^>]*>' + arrow + '<span class="rail-name">', html)) == 2
+    assert '<span class="lane-name">Closed, 7 days</span>' in html
+    assert ".rail:hover:not(:disabled){background:var(--soft)}" in html.split("</style>", 1)[0]
+
 
 class BoardRailTest(PageScriptCase):
     def test_rails_start_folded_with_counts_and_toggle_focus(self):

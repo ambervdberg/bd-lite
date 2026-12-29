@@ -23,6 +23,7 @@ document.addEventListener('pointermove', event => {
     endDrag();
     return;
   }
+  if (drag.cancelled) return;
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 6) return;
@@ -38,7 +39,7 @@ document.addEventListener('pointerup', event => {
   const ended = endDrag();
   // After a touch drag the browser sends a click to the handle, which must not open the panel.
   suppressClick = !!(ended && ended.moved);
-  if (!suppressClick) return;
+  if (!suppressClick || ended.cancelled) return;
 
   const issue = state.issues.get(ended.card.dataset.id);
   const spot = dropSpot(event.clientX, event.clientY, ended.card.dataset.id);
@@ -46,6 +47,18 @@ document.addEventListener('pointerup', event => {
 });
 document.addEventListener('pointercancel', endDrag);
 window.addEventListener('blur', endDrag);
+window.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !drag || !drag.moved) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  // A held or repeated Escape does nothing either until the button is let go.
+  if (drag.cancelled) return;
+  showDropMarker(null);
+  drag.card.classList.remove('dragging');
+  if (drag.ghost) drag.ghost.remove();
+  drag.ghost = null;
+  drag.cancelled = true;
+}, true);
 
 // A fixed copy on the body, since the column's scroll box would clip the card itself.
 function startGhost() {

@@ -14,7 +14,11 @@ from helpers import ClientCase
 
 GOLDEN = Path(__file__).parent / "golden"
 IGNORED_KEYS = {"lease_expires_at", "heartbeat_at", "revision", "hint"}
-KNOWN_DIFFERENCES: dict[str, str] = {}
+KNOWN_DIFFERENCES = {
+    "ready_none_text": "The empty ready message no longer assumes every issue is blocked by a dependency.",
+    "stats": "The summary also counts issues with status blocked.",
+    "stats_text": "The summary lists all five statuses separately from dependency blocking.",
+}
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z")

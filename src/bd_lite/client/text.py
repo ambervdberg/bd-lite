@@ -68,19 +68,24 @@ def ready_text(items: list[dict], open_work: bool) -> str:
     if not items and not open_work:
         return "\n✨ No open work\n\n"
     if not items:
-        return "\n✨ No ready work found (all issues have blocking dependencies)\n\n"
+        return "\n✨ No ready work found (the rest is blocked, waiting, deferred or in progress)\n\n"
     lines = "\n".join(issue_line(item) for item in items)
     # Keep "1 issues" to match the beads golden output.
     return f"{lines}\n\n{RULE}\nReady: {len(items)} issues with no active blockers\n\n{LEGEND}"
 
 
-def blocked_text(items: list[dict]) -> str:
+def blocked_text(items: list[dict], unlisted: int = 0) -> str:
+    notice = ""
+    if unlisted:
+        how_many = "1 issue has" if unlisted == 1 else f"{unlisted} issues have"
+        pronoun = "it" if unlisted == 1 else "them"
+        notice = f"{how_many} status blocked without an open dep. See {pronoun} with: bd list --status blocked\n"
     if not items:
-        return "\n✨ No blocked issues\n\n"
+        return f"\n{notice}\n" if notice else "\n✨ No blocked issues\n\n"
     lines = "".join(f"[P{item['priority']}] {item['id']}: {item['title']}\n"
                     f"  Blocked by {item['blocked_by_count']} open dependencies: [{' '.join(item['blocked_by'])}]\n\n"
                     for item in items)
-    return f"\n🚫 Blocked issues ({len(items)}):\n\n{lines}"
+    return f"\n🚫 Blocked issues ({len(items)}):\n\n{lines}{notice}"
 
 
 def dep_tree_text(items: list[dict], direction: str, max_depth: int = 50) -> str:
@@ -283,9 +288,14 @@ def search_text(query: str, items: list[dict]) -> str:
 
 def stats_text(stats: dict) -> str:
     summary = stats["summary"]
-    rows = (("Total Issues", "total_issues"), ("Open", "open_issues"), ("In Progress", "in_progress_issues"),
-            ("Blocked", "blocked_issues"), ("Closed", "closed_issues"), ("Ready to Work", "ready_issues"))
-    body = "".join(f"  {name + ':':<24}{summary[key]}\n" for name, key in rows)
+    body = (f"  Total Issues:           {summary['total_issues']}\n"
+            f"  Open:                   {summary['open_issues']}\n"
+            f"  In Progress:            {summary['in_progress_issues']}\n"
+            f"  Blocked (status):       {summary.get('status_blocked_issues', '?')}\n"
+            f"  Deferred:               {summary['deferred_issues']}\n"
+            f"  Closed:                 {summary['closed_issues']}\n\n"
+            f"  Ready to Work:          {summary['ready_issues']}\n"
+            f"  Blocked by a dep:       {summary['blocked_issues']}\n")
     return f"\n📊 Issue Database Status\n\nSummary:\n{body}\nFor more details, use 'bd list' to see individual issues.\n\n"
 
 

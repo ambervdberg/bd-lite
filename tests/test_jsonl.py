@@ -40,6 +40,19 @@ class JsonlTest(DbCase):
             plain = [json.loads(line) for line in jsonl.export_lines(conn, "gx", include_all=False)]
         self.assertTrue(all(r["_type"] == "issue" and not r.get("ephemeral") for r in plain))
 
+    def test_round_trip_drops_attachment_count_from_list_item(self):
+        issue_id = self.create()
+        with self.db.read() as conn:
+            original = jsonl.export_lines(conn, "gx", include_all=True)
+        listed = json.loads(original[0])
+        listed.pop("_type")
+        listed["attachment_count"] = 3
+        self.db.write(lambda c: jsonl.import_lines(c, "gx", [json.dumps(listed)]))
+        with self.db.read() as conn:
+            extra = conn.execute("SELECT extra FROM issues WHERE id = ?", (issue_id,)).fetchone()[0]
+            self.assertEqual(json.loads(extra), {})
+            self.assertEqual(jsonl.export_lines(conn, "gx", include_all=True), original)
+
     def test_unknown_fields_survive_in_extra(self):
         line = json.dumps({"_type": "issue", "id": "gx-abc", "title": "T", "status": "open", "priority": 2,
                            "issue_type": "task", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",

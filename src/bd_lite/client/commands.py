@@ -129,7 +129,6 @@ def cmd_ready(call: Call, ctx: Context) -> Outcome:
     def render(items: list[dict]) -> str:
         if call.json:
             return _json(items)
-        # Nothing ready means either no open work at all or only blocked work: the text says which.
         open_work = bool(items) or bool(ctx.api.get(ctx.path("list"), {"limit": "1"}))
         return text.ready_text(items, open_work)
 
@@ -143,10 +142,16 @@ _BRIEF_DROPS = {"description", "design", "acceptance_criteria", "notes"}
 
 def cmd_blocked(call: Call, ctx: Context) -> Outcome:
     flags = call.flags
-    items = ctx.api.get(ctx.path("blocked"), {"parent": flags.get("parent", ""),
-                        "label": _split(flags.get("label")), "label_any": _split(flags.get("label_any")),
-                        "exclude_label": _split(flags.get("exclude_label"))})
-    return Outcome(_json(items) if call.json else text.blocked_text(items))
+    path = ctx.path("blocked")
+    params = {"parent": flags.get("parent", ""), "label": _split(flags.get("label")),
+              "label_any": _split(flags.get("label_any")), "exclude_label": _split(flags.get("exclude_label"))}
+    items = ctx.api.get(path, params)
+    if call.json:
+        return Outcome(_json(items))
+    shown = {item["id"] for item in items}
+    unlisted = ctx.api.get(path, {**params, "unlisted": True})
+    count = sum(item["status"] == "blocked" and item["id"] not in shown for item in unlisted)
+    return Outcome(text.blocked_text(items, count))
 
 
 def cmd_dep_tree(call: Call, ctx: Context) -> Outcome:
@@ -221,7 +226,11 @@ def cmd_list(call: Call, ctx: Context) -> Outcome:
             items = [{k: v for k, v in item.items() if k not in _BRIEF_DROPS} for item in items]
         return _json(items) if call.json else text.list_text(items)
 
-    return _limited_rows(call, ctx, "list", params, render)
+    result = _limited_rows(call, ctx, "list", params, render)
+    if not call.json and not params["all"] and "status" not in flags:
+        if ctx.api.get(ctx.path("list"), {**params, "status": ["closed"], "limit": "1"}):
+            result.stdout += "Closed issues are not shown. Add --all to see them.\n"
+    return result
 
 
 def cmd_show(call: Call, ctx: Context) -> Outcome:

@@ -12,7 +12,8 @@ from .errors import BdError
 
 _TEXT_COLUMNS = tuple(c for c in issue_json.BASE_ORDER if c not in ("id", "priority"))
 _KNOWN = set(issue_json.BASE_ORDER) | {"labels", "ephemeral", "rank"}
-_DERIVED = {"_type", "dependencies", "comments", "dependency_count", "dependent_count", "comment_count", "parent"}
+_DERIVED = {"_type", "dependencies", "comments", "dependency_count", "dependent_count", "comment_count",
+            "attachment_count", "parent"}
 # Export order stays priority then newest first. Rank travels as a field, so the file order carries no meaning.
 _ORDER = " ORDER BY priority ASC, created_at DESC, rowid DESC"
 

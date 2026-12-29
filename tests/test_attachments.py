@@ -110,9 +110,9 @@ class AttachmentsTest(DbCase):
         self.assertIn(message, error['error'])
         return error
 
-    def test_allowed_types_are_stored_and_listed_without_blobs_or_events(self):
-        for name, data, content_type in FILES + [('other.jpeg', b'\xff\xd8\xff', 'image/jpeg'),
-                                                ('other.gif', b'GIF87a', 'image/gif')]:
+    def test_allowed_types_are_stored_and_listed_without_blobs(self):
+        files = FILES + [('other.jpeg', b'\xff\xd8\xff', 'image/jpeg'), ('other.gif', b'GIF87a', 'image/gif')]
+        for name, data, content_type in files:
             with self.subTest(name=name), mock.patch('bd_lite.server.clock.now', return_value='2030-01-02T03:04:05Z'):
                 response = self.upload(payload(self.issue, name, data))
                 result = json.loads(response.body)
@@ -126,6 +126,7 @@ class AttachmentsTest(DbCase):
                 self.assertEqual(tuple(stored), (data, 'Uploader'))
         shown = json.loads(self.api.handle('GET', '/api/r/repo/show', {'id': [self.issue]}, {}, b'').body)[0]
         self.assertEqual(shown['updated_at'], '2030-01-02T03:04:05Z')
+        self.assertNotIn('attachment_count', shown)
         self.assertEqual(len(shown['attachments']), 7)
         for item in shown['attachments']:
             self.assertEqual(set(item), {'name', 'content_type', 'size', 'created_at', 'created_by', 'url'})
@@ -133,7 +134,20 @@ class AttachmentsTest(DbCase):
             response = self.api.handle('GET', url.path, parse_qs(url.query), {}, b'')
             self.assertEqual((response.status, len(response.body)), (200, item['size']))
         with self.db.read() as conn:
-            self.assertEqual(conn.execute('SELECT COUNT(*) FROM events').fetchone()[0], 1)
+            journal = events.export(conn, 'gx')
+        self.assertEqual([(event['op'], event['actor'], event.get('attachment')) for event in journal[1:]],
+                         [('attachment_add', 'Uploader', {'name': name}) for name, _, _ in files])
+        self.assertEqual(journal[-1]['issue']['updated_at'], shown['updated_at'])
+
+    def test_list_counts_only_issues_with_attachments(self):
+        empty = self.create(title='No files')
+        self.assertEqual(self.upload().status, 200)
+        self.assertEqual(self.upload(payload(self.issue, 'other.png')).status, 200)
+        response = self.api.handle('GET', '/api/r/repo/list', {}, {}, b'')
+        self.assertEqual(response.status, 200)
+        items = {item['id']: item for item in json.loads(response.body)}
+        self.assertEqual(items[self.issue]['attachment_count'], 2)
+        self.assertNotIn('attachment_count', items[empty])
 
     def test_show_omits_empty_attachments(self):
         response = self.api.handle('GET', '/api/r/repo/show', {'id': [self.issue]}, {}, b'')

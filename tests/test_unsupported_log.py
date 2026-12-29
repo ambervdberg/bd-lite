@@ -60,8 +60,11 @@ class RefusedFlagTest(TempHomeCase):
         for tokens, shown, logged in ((["--x=secret"], "--x", "--x"),
                                        (["--x", "secret"], "--x", "--x"),
                                        (["--bare"], "--bare", "--bare"),
+                                       (["-x"], "-x", "-x"),
                                        (["-x=secret"], "-x=secret", "-x"),
-                                       (["-xsecret"], "-xsecret", "-x")):
+                                       (["-xsecret"], "-xsecret", "-x"),
+                                       (["-q1"], "-q1", "-q"),
+                                       (["-qv"], "-qv", "-q")):
             with self.subTest(tokens=tokens):
                 unsupported_log.log_path().unlink(missing_ok=True)
                 self.assertEqual(self.run_tracker("update", "gx-id", *tokens),

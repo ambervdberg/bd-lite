@@ -1,6 +1,6 @@
 import unittest
 
-from bd_lite.client.argv import ArgvError, GroupUsage, Unsupported, parse
+from bd_lite.client.argv import ArgvError, GroupUsage, UnknownFlag, Unsupported, parse
 
 
 class ArgvTest(unittest.TestCase):
@@ -66,6 +66,21 @@ class ArgvTest(unittest.TestCase):
     def test_equals_form_and_repeated_multi_flags(self):
         call = parse(["update", "gx-1", "--priority=1", "--add-label", "a", "--add-label", "b"])
         self.assertEqual(call.flags, {"priority": "1", "add_label": ["a", "b"]})
+
+    def test_short_value_flags_take_attached_values(self):
+        separated = parse(["list", "-n", "0"])
+        for flag in ("-n0", "-n=0"):
+            with self.subTest(flag=flag):
+                self.assertEqual(parse(["list", flag]), separated)
+        self.assertEqual(parse(["update", "gx-1", "-p1", "-d="]).flags, {"priority": "1", "description": ""})
+
+    def test_short_multi_flags_take_repeated_attached_values(self):
+        self.assertEqual(parse(["list", "-sopen", "-sin_progress"]).flags, {"status": ["open", "in_progress"]})
+
+    def test_single_dash_long_flag_with_equals_stays_unknown(self):
+        with self.assertRaisesRegex(UnknownFlag, r"^unknown flag: -reason=x.*--reason") as caught:
+            parse(["close", "gx-1", "-reason=x"])
+        self.assertEqual(caught.exception.flag, "-r")
 
     def test_unknown_flag_is_an_error_in_bd_words(self):
         with self.assertRaisesRegex(ArgvError, "^unknown flag: --bogus$"):

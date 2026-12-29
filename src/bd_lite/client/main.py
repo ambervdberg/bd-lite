@@ -27,9 +27,14 @@ def _start_folder(args: list[str]) -> Path:
     Only for the mode lookup, which runs before the full parse, since beads takes calls bd-lite cannot parse.
     """
     for index, word in enumerate(args):
-        folder = args[index + 1] if word == "-C" and index + 1 < len(args) else word.removeprefix("-C=")
-        if (word == "-C" or word.startswith("-C=")) and Path(folder).is_dir():
-            return Path(folder).resolve()
+        if word == "-C":
+            folder = args[index + 1] if index + 1 < len(args) else ""
+        elif word.startswith("-C"):
+            folder = word[2:].removeprefix("=")
+        else:
+            continue
+        if folder and (start := Path(folder)).is_dir():
+            return start.resolve()
     return Path.cwd().resolve()
 
 

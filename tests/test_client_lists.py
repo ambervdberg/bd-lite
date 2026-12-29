@@ -7,6 +7,28 @@ from bd_lite.server import writes
 
 
 class ClientListsTest(ClientCase):
+    def test_list_notes_only_matching_hidden_closed_items_in_text(self):
+        note = "Closed issues are not shown. Add --all to see them.\n"
+        active = self.create(labels=["active"])
+        closed = self.create(parent=active, labels=["done"])
+        self.assertNotIn(note, self.bd("list")[0])
+        self.db.write(lambda c: writes.close(c, "gx", "Claude", [closed]))
+
+        out, err, code = self.bd("list")
+        self.assertEqual((err, code), ("", 0))
+        self.assertTrue(out.endswith(note))
+        self.assertNotIn(closed, out)
+        self.assertEqual(self.bd("list", "--label", "done"), ("No issues found.\n" + note, "", 0))
+        for args in (("list", "--all"), ("list", "--status", "open"), ("list", "--label", "missing"),
+                     ("children", active), ("query", "priority=2")):
+            with self.subTest(args=args):
+                out, err, code = self.bd(*args)
+                self.assertEqual((err, code), ("", 0))
+                self.assertNotIn(note, out)
+        out, err, code = self.bd("list", "--json")
+        self.assertEqual((err, code), ("", 0))
+        self.assertEqual([item["id"] for item in json.loads(out)], [active])
+
     def test_attachment_list_files_and_json_oldest_first(self):
         issue = self.create()
         for name, date in (("new.md", "2030-02-01T00:00:00Z"), ("old.md", "2030-01-01T00:00:00Z")):

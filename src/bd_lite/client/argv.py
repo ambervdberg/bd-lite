@@ -131,8 +131,11 @@ class ArgvError(Exception):
 
 
 class UnknownFlag(ArgvError):
-    def __init__(self, token: str):
-        super().__init__(f"unknown flag: {token}")
+    def __init__(self, token: str, *, suggestion: str = ""):
+        message = f"unknown flag: {token}"
+        if suggestion:
+            message += f". Did you mean {suggestion}?"
+        super().__init__(message)
         self.command = ""
         name = token.partition("=")[0]
         if re.fullmatch(r"--[A-Za-z0-9][A-Za-z0-9_-]*", name):
@@ -166,19 +169,32 @@ def _is_flag(token: str) -> bool:
 
 
 def _take(tokens: list[str], i: int, table: dict, flags: dict) -> int:
-    token = tokens[i]
-    name, equals, inline = token.partition("=") if token.startswith("--") else (token, "", "")
+    name = token = tokens[i]
+    inline = None
     spec = table.get(name)
+    if spec is None:
+        head, equals, tail = token.partition("=")
+        if token.startswith("--"):
+            name, inline = head, tail if equals else None
+            spec = table.get(name)
+        else:
+            long_name = "-" + head
+            if long_name in table:
+                raise UnknownFlag(token, suggestion=long_name)
+            short = token[:2]
+            short_spec = table.get(short)
+            if short_spec is not None and short_spec[1] in (VALUE, MULTI):
+                name, spec, inline = short, short_spec, token[2:].removeprefix("=")
     if spec is None:
         raise UnknownFlag(name)
     key, kind = spec
     if kind == BOOL:
-        flags[key] = inline.lower() not in ("false", "0") if equals else True
+        flags[key] = inline is None or inline.lower() not in ("false", "0")
         return i + 1
     if kind == OPTIONAL:
-        flags[key] = inline if equals else OPTIONAL_DEFAULT
+        flags[key] = inline if inline is not None else OPTIONAL_DEFAULT
         return i + 1
-    if equals:
+    if inline is not None:
         value, after = inline, i + 1
     elif i + 1 < len(tokens):
         value, after = tokens[i + 1], i + 2

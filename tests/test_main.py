@@ -238,6 +238,19 @@ class MainTest(ClientCase):
         out, _, code = self.bd("ready")
         self.assertEqual((out, code), ("\n✨ No open work\n\n", 0))
 
+    def test_single_dash_long_flags_do_not_change_the_issue(self):
+        issue = self.create(description="Original description")
+        show = ("show", issue, "--json")
+        before = self.bd(*show)
+        self.assertEqual(before[1:], ("", 0))
+        for command, flag, value in (("close", "-reason", "done"), ("update", "-description", "text")):
+            with self.subTest(flag=flag):
+                out, err, code = self.bd(command, issue, flag, value)
+                self.assertEqual((out, code), ("", 1))
+                self.assertTrue(err.startswith(f"Error: unknown flag: {flag}"), err)
+                self.assertIn(f"-{flag}", err)
+                self.assertEqual(self.bd(*show), before)
+
     def test_server_down(self):
         (settings.config_home() / "config.json").write_text(json.dumps({"server_url": "http://127.0.0.1:9"}), encoding="utf-8")
         out, err, code = self.bd("ready")
@@ -410,7 +423,7 @@ class MainTest(ClientCase):
 
     def test_prime_covers_each_topic(self):
         guide = PRIME_FILE.read_text(encoding="utf-8")
-        self.assertLessEqual(len(guide), 4_000)
+        self.assertLessEqual(len(guide), 4_400)
         self.assertEqual(re.findall(r"^## (.+)$", guide, re.M),
                          ["Rules", "Find work", "Claim", "Create", "Update and close", "Deps", "Comments",
                           "Attachments", "The human queue", "Memories", "Unsupported commands"])
@@ -421,10 +434,30 @@ class MainTest(ClientCase):
         self.assertNotIn("retro", guide)
         self.assertNotIn("my-key", guide)
         create = guide.split("## Create\n", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("--labels a,b", create)
+        self.assertNotIn("--labels", create)
+        self.assertEqual(guide.count("--labels"), 1)
+        self.assertIn(
+            "- Leave new issues `open`. If one waits on another, add a dep and don't change its status.",
+            create.splitlines(),
+        )
         update = guide.split("## Update and close\n", 1)[1].split("\n## ", 1)[0]
         self.assertIn("--status", update)
         self.assertIn("open, in_progress, blocked, deferred, closed", update)
+        self.assertIn(
+            "- Use `blocked` only for a cause outside bd, and name it in a comment. Use `deferred` only when the user puts work aside.",
+            update.splitlines(),
+        )
+        deps = guide.split("## Deps\n", 1)[1].split("\n## ", 1)[0].splitlines()
+        self.assertIn("- Group work with `--parent`. Add a `blocks` dep where order matters.", deps)
+        self.assertIn(
+            "- Labels are optional filters. Don't repeat status, parent or deps in them. Children copy their parent's labels.",
+            deps,
+        )
+        human = guide.split("## The human queue\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn(
+            "- Not approved yet? Create an approval issue with the `human` label and make the epic depend on it. Its children stay out of `bd ready` until it closes.",
+            human.splitlines(),
+        )
         claim = guide.split("## Claim\n", 1)[1].split("\n## ", 1)[0]
         self.assertIn('--claim --actor "<your name>"', claim)
         self.assertIn("git user name", claim)
@@ -573,6 +606,17 @@ class MainTest(ClientCase):
 
 
 class CwdFlagTest(ClientCase):
+    def test_mode_lookup_and_parse_use_the_same_folder_for_all_c_forms(self):
+        from bd_lite.client.main import _start_folder
+
+        folder = self.tmp / "another folder"
+        folder.mkdir()
+        for flag in (["-C", str(folder)], [f"-C={folder}"], [f"-C{folder}"]):
+            for args in ([*flag, "list"], ["list", *flag]):
+                with self.subTest(args=args):
+                    self.assertEqual(Path(argv.parse(args).cwd).resolve(), folder.resolve())
+                    self.assertEqual(_start_folder(args), folder.resolve())
+
     def test_a_missing_c_folder_fails_like_bd_instead_of_using_the_parent_repo(self):
         missing = self.repo_dir / "no-such-folder"
         out, err, code = self.bd("-C", str(missing), "list")

@@ -101,6 +101,9 @@ def list_item(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     if deps:
         out["dependencies"] = deps
     out.update(counts(conn, row["id"]))
+    attachment_count = conn.execute("SELECT COUNT(*) FROM attachments WHERE issue_id = ?", (row["id"],)).fetchone()[0]
+    if attachment_count:
+        out["attachment_count"] = attachment_count
     parent = parent_of(conn, row["id"])
     if parent:
         out["parent"] = parent

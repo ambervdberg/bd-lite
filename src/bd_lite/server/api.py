@@ -136,7 +136,8 @@ def _read_show(conn, prefix, q):
 
 def _read_blocked(conn, prefix, q):
     return reads.blocked(conn, prefix, parent=_one(q, "parent"), labels=_many(q, "label"),
-                         labels_any=_many(q, "label_any"), exclude_labels=_many(q, "exclude_label"))
+                         labels_any=_many(q, "label_any"), exclude_labels=_many(q, "exclude_label"),
+                         unlisted=_flag(q, "unlisted"))
 
 
 def _read_dep_tree(conn, prefix, q):

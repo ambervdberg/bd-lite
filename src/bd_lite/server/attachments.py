@@ -58,6 +58,7 @@ def insert(conn: sqlite3.Connection, prefix: str, actor: str, issue_id: str, nam
     conn.execute("INSERT INTO attachments(issue_id, prefix, name, content_type, size, data, created_at, created_by) "
                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (issue_id, prefix, name, content_type, size, data, created_at, actor))
     conn.execute("UPDATE issues SET updated_at = ? WHERE id = ? AND prefix = ?", (created_at, issue_id, prefix))
+    events.record(conn, prefix, "attachment_add", issue_id, actor, attachment={"name": name})
     return {"id": issue_id, "name": name, "content_type": content_type, "size": size,
             "created_at": created_at, "created_by": actor}
 
