@@ -11,14 +11,14 @@ The hook runs `bd prime`. It prints a guide of about 75 lines and the repo's sav
 ```text
 # bd: the issue tracker for this repo
 
-`bd` (bd-lite) tracks this repo. Other sessions see your changes at once, with nothing to sync. Run `bd prime` only if this guide is missing, e.g. after a reset without a hook.
+`bd` (bd-lite) tracks this repo. Other sessions see your changes at once, with nothing to sync. Run `bd prime` only if this guide is missing.
 
 ## Rules
 
 - Track all work in bd, not markdown lists or your todo tool.
 - Create an issue before coding and claim it when you start.
 - Pass `--actor "<your name>"` on each write for history.
-- Give each issue its context and acceptance criteria, for another agent.
+- Give each issue context and acceptance criteria for the next agent.
 - `--json` gives parseable output.
 ```
 

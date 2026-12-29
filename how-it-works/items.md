@@ -64,7 +64,7 @@ A dependency, or dep, links one item to another. `bd dep add <item> <other>` mak
 
 Pick a type with `bd dep add --type <type>`, or on create with `--deps <type>:<id>`. An id alone means `blocks`. bd-lite also stores other type names, and they block nothing.
 
-- Adding a dep does not change the item's status. `bd blocked` lists the items that wait.
+- Adding a dep does not change the item's status. `bd blocked` lists the items that wait on a dep. `bd list --status blocked` lists the items with status `blocked`.
 - A dep can point at an item in another repo.
 - bd-lite refuses a `blocks` or `parent-child` dep that would make a loop.
 - `bd dep list <id>` lists the deps, `bd dep tree <id>` draws them and `bd dep remove <item> <other>` removes one.

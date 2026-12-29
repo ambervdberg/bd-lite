@@ -79,12 +79,12 @@ JSON responses use UTF-8. Successful JSON routes return 200. Boolean query value
 ## Shared shapes
 
 - Base item: `id`, `title`, `description`, `acceptance_criteria`, `design`, `notes`, `status`, `priority`, `issue_type`, `assignee`, `owner`, `external_ref`, `created_at`, `created_by`, `updated_at`, `started_at`, `closed_at`, `close_reason`, `defer_until`. The server leaves out empty text fields. Priority is always present. Optional fields are `rank` when ordered, non-empty `labels` array, non-empty `metadata` object and `ephemeral` when true. The server also keeps unknown imported fields.
-- List item: base item plus `dependency_count`, `dependent_count`, `comment_count`, optional non-empty `dependencies` array of dependency edges and optional `parent`. Dependency counts here count blocks edges only.
+- List item: base item plus `dependency_count`, `dependent_count`, `comment_count`, optional non-empty `dependencies` array of dependency edges and optional `parent`. Dependency counts here count blocks edges only. The server adds `attachment_count` only when it is greater than zero.
 - Show item: base item plus all-edge `dependency_count`, `dependent_count`, `comment_count`. Optional `dependencies` and requested `dependents` are arrays of brief objects with `id`, `title`, `status`, `priority`, `issue_type`, `created_at`, `updated_at`, `dependency_type`. In these brief objects, `created_at` and `updated_at` are always `0001-01-01T00:00:00Z`. `comments_omitted` is true when comments exist. Optional `attachments` entries have `name`, `content_type`, `size`, `created_at`, `created_by`, `url`.
 - Dependency edge: `issue_id`, `depends_on_id`, `type`, `created_at`, `created_by`, `metadata`.
 - Comment: `id`, `issue_id`, `author`, `text`, `created_at`.
 - Export item: base item plus `_type` equal to `issue`, dependency counts as in list, optional non-empty `comments` and `dependencies` arrays. An export does not include attachments.
-- Event: `seq`, `ts`, `op`, `issue_id`, `issue` as the base snapshot after the change. Non-empty `actor` is included. Optional `dep` has `kind`, `target`, `metadata`. Optional `comment` has `id`, `author`, `text`, `created_at`, `source`. Optional `attachment` has attachment event data such as `name` for removal. `op` is `create`, `update`, `close`, `comment`, `dep_add`, `dep_remove` or `attachment_remove`. Adding an attachment and writing a memory record no event. The server keeps imported event payloads as they are.
+- Event: `seq`, `ts`, `op`, `issue_id`, `issue` as the base snapshot after the change. Non-empty `actor` is included. Optional `dep` has `kind`, `target`, `metadata`. Optional `comment` has `id`, `author`, `text`, `created_at`, `source`. Optional `attachment` has the file `name` for an addition or removal. `op` is `create`, `update`, `close`, `comment`, `dep_add`, `dep_remove`, `attachment_add` or `attachment_remove`. Writing a memory records no event. The server keeps imported event payloads as they are.
 - Rule: `label`, `key`, `values` array, `hint`.
 
 ## Errors
@@ -551,9 +551,9 @@ GET /api/r/demo/dep-tree?id=dm-hkv.2&max_depth=2&direction=down
 
 Lists work that waits on other work.
 
-Query: optional `parent`, repeated or comma-separated `label`, `label_any`, `exclude_label`. With `parent`, you get only the items below that parent, at any depth.
+Query: optional `parent`, `unlisted=true`, repeated or comma-separated `label`, `label_any`, `exclude_label`. With `parent`, you get only the items below that parent, at any depth.
 
-Answer: Array of list items plus `blocked_by_count` and `blocked_by` IDs. Excludes closed and ephemeral items. The count covers `blocks` targets that are not closed. If the item only waits because its parent is blocked, the count is 1 and `blocked_by` has the parent ID. Ordered by priority, then newest creation time.
+Answer: Array of list items plus `blocked_by_count` and `blocked_by` IDs. Excludes closed and ephemeral items. The count covers `blocks` targets that are not closed. If the item only waits because its parent is blocked, the count is 1 and `blocked_by` has the parent ID. Ordered by priority, then newest creation time. With `unlisted=true`, you get the list items that have status `blocked` and are not blocked by a dependency. The filters and order stay the same, and you get no `blocked_by_count` or `blocked_by`.
 
 ```text
 GET /api/r/demo/blocked
@@ -667,7 +667,7 @@ Counts items by state.
 
 No query parameters.
 
-Answer: JSON with `schema_version` equal to 1 and `summary` containing `average_lead_time_hours`, `blocked_issues`, `closed_issues`, `deferred_issues`, `epics_eligible_for_closure` equal to 0, `in_progress_issues`, `open_issues`, `pinned_issues`, `ready_issues`, `total_issues`. The counts leave out ephemeral items.
+Answer: JSON with `schema_version` equal to 1 and `summary` containing `average_lead_time_hours`, `blocked_issues`, `closed_issues`, `deferred_issues`, `epics_eligible_for_closure` equal to 0, `in_progress_issues`, `open_issues`, `pinned_issues`, `ready_issues`, `status_blocked_issues`, `total_issues`. `blocked_issues` counts items blocked by a dependency. `status_blocked_issues` counts items with status `blocked`. The counts leave out ephemeral items.
 
 ```text
 GET /api/r/demo/stats
@@ -686,6 +686,7 @@ GET /api/r/demo/stats
     "open_issues": 5,
     "pinned_issues": 0,
     "ready_issues": 4,
+    "status_blocked_issues": 0,
     "total_issues": 7
   }
 }

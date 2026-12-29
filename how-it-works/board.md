@@ -82,6 +82,8 @@ The `Needs you` button shows only the open items with the `human` label, which i
 
 ### Items
 
+The paperclip and number on a card show how many files are attached to the item.
+
 Click a card to open the item. There you can:
 
 - change its title, status, type, priority, assignee, labels, parent and dependencies

@@ -164,6 +164,7 @@ The defaults use the Flexoki palette. The board loads no external styles or font
 | `--fx-500` | Field edge with control contrast | `#878580` | `#878580` |
 | `--fx-red-300` | P0 chip fill | `#E8705F` | `#E8705F` |
 | `--fx-orange-300` | P1 chip fill | `#EC8B49` | `#EC8B49` |
+| `--fx-red-600` | Bug chip fill | `#AF3029` | `#AF3029` |
 | `--fx-purple-600` | Epic and feature chip fill | `#5E409D` | `#5E409D` |
 | `--chip-quiet` | Quiet status and label chip fill | `#DAD8CE` | `#343331` |
 | `--attention` | Information state colour | `#205EA6` | `#4385BE` |

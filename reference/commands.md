@@ -780,7 +780,7 @@ The `dolt` commands and `hooks run` are under [Commands that do nothing](#comman
 
 `bd blocked` counts only `blocks` and `parent-child` dependencies. Beads also counts `waits-for` and `conditional-blocks`. `bd dep tree` has no `--status`, `--format` or `--max-rows`. `bd delete` also removes attachments, which beads does not have. When it refuses because an item has dependents, the error text has a period where beads has a semicolon.
 
-Global flags differ too. `-C` works, but bd-lite refuses its long form `--directory`. You can pass `--quiet`, `--verbose`, `--sandbox` and `--no-daemon`, but they change nothing. bd-lite also refuses `--db`, `--readonly`, `--global`, `--profile`, `--dolt-auto-commit` and `--ignore-schema-skew`.
+Global flags differ too. `-C` works, but bd-lite refuses its long form `--directory`. You can pass `--quiet`, `--verbose`, `--sandbox` and `--no-daemon`, but they change nothing. bd-lite also refuses `--db`, `--readonly`, `--global`, `--profile`, `--dolt-auto-commit` and `--ignore-schema-skew`. A short flag that takes a value accepts it attached or as the next word, for example `-n0` or `-n 0`.
 
 bd-lite refuses the beads aliases `done`, `new` and `view`. Write `close`, `create` and `show`.
 
