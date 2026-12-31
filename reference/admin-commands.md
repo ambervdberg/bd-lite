@@ -26,7 +26,7 @@ See [Turn it on and off](/bd-lite/how-it-works/board/#turn-it-on-and-off) for th
 
 ## Setup
 
-[Install](/bd-lite/get-started/install/) covers the first setup. You can run `bd-lite setup` again at any time. It asks its questions first and makes the changes after the last answer. A rerun shows which tools are connected and the saved board choice.
+[Install](/bd-lite/get-started/install/) covers the first setup. You can run `bd-lite setup` again at any time. It asks its questions before making changes. A rerun shows which tools are connected. Setup does not ask about or change the board settings.
 
 A rerun keeps your saved settings: the mode, server URL, token, roots, allowed hosts and `backup.env`. One exception: beads mode falls back to tracker when the beads `bd` is gone.
 
@@ -34,7 +34,7 @@ A rerun keeps your saved settings: the mode, server URL, token, roots, allowed h
 
 | Flag | What it does |
 | --- | --- |
-| `--yes` | Asks nothing. On a first setup it connects each AI tool it finds and serves the board when your computer starts. With a beads `bd` on the machine it stays in beads mode. On a rerun it keeps each tool and the board setting as they are, so a tool you switched off stays off |
+| `--yes` | Asks nothing. On a first setup it connects each AI tool it finds. With a beads `bd` on the machine it stays in beads mode. On a rerun it keeps each tool as it is. It does not change the board settings |
 | `--details` | Prints each change with its file paths |
 | `--real-bd <path>` | Names the beads `bd`. Without it setup uses the saved one, or the first `bd` on PATH that is not bd-lite's own |
 | `--roots <folders>` | Sets the repo parent folders, in PATH format. Without it setup keeps the saved roots. A first setup saves the current folder and the usual code folders under your home that exist, such as `~/repos` |

@@ -8,7 +8,7 @@ bd-lite is an issue tracker that coding agents use through the `bd` command. It 
 
 To try it, [install](get-started/install/) it and register your [first repo](get-started/first-repo/). [What a trial changes on your machine](#what-a-trial-changes-on-your-machine) lists what setup touches and how to leave.
 
-See [What is new](https://github.com/ambervdberg/bd-lite/blob/main/CHANGELOG.md) for the changes in each release.
+See [What is new](https://github.com/ambervdberg/bd-lite/releases) for the changes in each release.
 
 ## What an agent does with it
 
@@ -468,21 +468,11 @@ Space to switch on or off, Enter to continue
 
 The up and down arrows move the marker. [Agents](../../how-it-works/agents/) shows what setup adds for each tool.
 
-### Board at startup?
-
-[Section titled “Board at startup?”](#board-at-startup)
-
-The last question is about the [board](../../how-it-works/board/):
-
-```text
-Serve the board when your computer starts? [Y/n]
-```
-
 ### What setup prints at the end
 
 [Section titled “What setup prints at the end”](#what-setup-prints-at-the-end)
 
-After the last answer setup does the work and ends like this:
+When setup finishes with the [board](../../how-it-works/board/) on, it prints:
 
 ```text
 Done. bd-lite is running.
@@ -2270,7 +2260,7 @@ An agent learns `bd` from a guide that a hook prints at the start of each sessio
 
 [Section titled “1. The session starts”](#1-the-session-starts)
 
-The hook runs `bd prime`. It prints a guide of about 75 lines and the repo’s saved memories into the agent’s context. The guide starts like this:
+The hook runs `bd prime`. It prints a guide of about 75 lines and the repo’s saved memories into the agent’s context. With the board off, the guide starts like this:
 
 ```text
 # bd: the issue tracker for this repo
@@ -2287,6 +2277,7 @@ The hook runs `bd prime`. It prints a guide of about 75 lines and the repo’s s
 - Pass `--actor "<your name>"` on each write for history.
 - Give each issue context and acceptance criteria for the next agent.
 - `--json` gives parseable output.
+- When you name an item to the user, write its title, never only its id.
 ```
 
 The rest lists the commands by task: find work, claim, create, update and close, deps, comments, attachments, the human queue and memories. [Items](../items/) explains what is on an item. Run `bd prime` in a registered repo to read all of it.
@@ -2469,6 +2460,8 @@ To turn the plugin on again, run `claude plugin enable <plugin> --scope <scope>`
 
 In a repo that bd-lite tracks, `bd prime` prints the packaged guide and then the repo’s saved memories.
 
+The guide’s Rules section asks the agent to tell you an item’s title when it mentions one, and to link that title to the board when the board is on.
+
 * Outside a git repo, and in a repo the tracker does not know, it prints nothing. The hook runs in each folder you start a session in, so this keeps other projects clean.
 * When the server is down, it still prints the guide, with a warning.
 * `--no-memories` leaves the memories out. `BD_PRIME_MAX_MEMORIES` set to a whole number caps how many it prints.
@@ -2532,7 +2525,7 @@ The board with sample items. Open the picture to see it full size.
 
 [Section titled “Turn it on and off”](#turn-it-on-and-off)
 
-Setup asks `Serve the board when your computer starts?`. You can change that answer at any time with these commands.
+The server serves the board by default, including when your computer starts. Run `bd-lite board --open` to print its address and open it in your browser when a desktop is available.
 
 ### Start
 
@@ -2559,11 +2552,11 @@ On a server with a [token](../../guides/several-machines/#token), the printed ad
 ```console
 $ bd-lite board
 Board: on
-Board on startup: off
+Board on startup: on
 http://127.0.0.1:8790/board?repo=demo-shop
 ```
 
-Without a subcommand it shows whether the board is served now, the startup setting and the address.
+Without a subcommand it shows whether the board is on now and what the startup setting is, plus the address if the board is on. The same flags work here as with `start`. If the board is off, `--open` leaves it off and does not open a browser.
 
 ### Stop
 
@@ -2576,17 +2569,13 @@ Board off.
   Start and open it: bd-lite board start --open
 ```
 
-Stop turns the board off while `bd` and the API keep working. `/board` then answers 404 with a note that says how to start it.
+`bd-lite board stop` turns the board off until the server restarts. `bd` and the API keep working. `/board` answers 404 with a note that says how to start it.
 
 ### At startup
 
 [Section titled “At startup”](#at-startup)
 
-Start and stop change the board now. They leave the startup setting alone, so after a restart of the server the board is back to what that setting says.
-
-Change the startup setting with `bd-lite board startup on` or `bd-lite board startup off`.
-
-In a new database the board and the startup setting are both off, and setup sets both from your answer.
+`bd-lite board startup off` keeps the board off across server restarts. Use `bd-lite board startup on` to serve it again at startup. Neither command changes the current board state. Use `start` or `stop` to change it now.
 
 ## What you see
 
@@ -2600,7 +2589,7 @@ The board has six columns: Deferred, Open, Ready, In progress, Blocked and Close
 
 * Ready has the open items that `bd ready` returns, in the same order.
 * Open has the other open items, such as those that wait for another item.
-* Closed shows the last 7 days.
+* Closed shows the last 7 days. While you [search](#search-and-filters), it shows older matches too.
 * Deferred and Closed start folded.
 
 ### Search and filters
@@ -2608,6 +2597,12 @@ The board has six columns: Deferred, Open, Ready, In progress, Blocked and Close
 [Section titled “Search and filters”](#search-and-filters)
 
 Above the columns there is a repo dropdown, a search box and filters for label, type and priority.
+
+The search box looks at the ID, title and description of an item. It also searches all closed items, however old they are. Closed then shows the 20 newest matches and the total, such as `20 of 1203`. If you only set a filter, Closed keeps to the last 7 days.
+
+A folded Deferred or Closed column with matches fills with colour and shows how many there are. Click it to open it. It opens by itself when the only matches are in folded columns. When you clear the search and the filters, each column is folded or open the way you left it.
+
+On a phone you see only the tabs with a match. If nothing matches, you see all tabs.
 
 The repo dropdown saves `?repo=` in the address, so a bookmark or shared link opens the same repo. A link to a repo the server does not know shows a note and all repos.
 
@@ -2630,7 +2625,7 @@ Click a card to open the item. There you can:
 
 A sample item while an agent works on it, with comments, a parent and an item that waits on it.
 
-The create button at the top adds a new item.
+The create button at the top opens a panel for a new item. You can add its files, assignee, parent and dependencies right there.
 
 Drag a card to another column to change its status, or to another spot in its column to change the order. You cannot drag between Open and Ready, since the server works out which open items are ready.
 
@@ -2668,7 +2663,13 @@ With a [write rule](../items/#write-rules), you can make a label require a metad
 
 [Section titled “Attachments”](#attachments)
 
-To add [attachments](../items/#attachments) on the board, open the item and click `Add file`, or drop the files on it.
+You can add [attachments](../items/#attachments) to a new item in the create panel, or to an item you open. There are three ways:
+
+* Click `Add file` and pick the files.
+* Drop the files on the page.
+* Paste an image, such as a screenshot.
+
+In the create panel, the files upload when you click `Create`. If one fails, the board still creates the item and opens it at that file, so you can click `Try again`.
 
 [![A board item with an image and a Markdown file attached](../../images/item-attachments-wide-light.png)](../../images/item-attachments-wide-light.png)
 
@@ -2892,7 +2893,7 @@ See [Turn it on and off](../../how-it-works/board/#turn-it-on-and-off) for the b
 
 [Section titled “Setup”](#setup)
 
-[Install](../../get-started/install/) covers the first setup. You can run `bd-lite setup` again at any time. It asks its questions first and makes the changes after the last answer. A rerun shows which tools are connected and the saved board choice.
+[Install](../../get-started/install/) covers the first setup. You can run `bd-lite setup` again at any time. It asks its questions before making changes. A rerun shows which tools are connected. Setup does not ask about or change the board settings.
 
 A rerun keeps your saved settings: the mode, server URL, token, roots, allowed hosts and `backup.env`. One exception: beads mode falls back to tracker when the beads `bd` is gone.
 
@@ -2900,13 +2901,13 @@ A rerun keeps your saved settings: the mode, server URL, token, roots, allowed h
 
 [Section titled “Setup flags”](#setup-flags)
 
-| Flag                 | What it does                                                                                                                                                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--yes`              | Asks nothing. On a first setup it connects each AI tool it finds and serves the board when your computer starts. With a beads `bd` on the machine it stays in beads mode. On a rerun it keeps each tool and the board setting as they are, so a tool you switched off stays off |
-| `--details`          | Prints each change with its file paths                                                                                                                                                                                                                                          |
-| `--real-bd <path>`   | Names the beads `bd`. Without it setup uses the saved one, or the first `bd` on PATH that is not bd-lite’s own                                                                                                                                                                  |
-| `--roots <folders>`  | Sets the repo parent folders, in PATH format. Without it setup keeps the saved roots. A first setup saves the current folder and the usual code folders under your home that exist, such as `~/repos`                                                                           |
-| `--server-url <url>` | Makes this machine a client of a server elsewhere, see [Several machines](../../guides/several-machines/)                                                                                                                                                                       |
+| Flag                 | What it does                                                                                                                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--yes`              | Asks nothing. On a first setup it connects each AI tool it finds. With a beads `bd` on the machine it stays in beads mode. On a rerun it keeps each tool as it is. It does not change the board settings |
+| `--details`          | Prints each change with its file paths                                                                                                                                                                   |
+| `--real-bd <path>`   | Names the beads `bd`. Without it setup uses the saved one, or the first `bd` on PATH that is not bd-lite’s own                                                                                           |
+| `--roots <folders>`  | Sets the repo parent folders, in PATH format. Without it setup keeps the saved roots. A first setup saves the current folder and the usual code folders under your home that exist, such as `~/repos`    |
+| `--server-url <url>` | Makes this machine a client of a server elsewhere, see [Several machines](../../guides/several-machines/)                                                                                                |
 
 Roots only matter for `bd-lite switch --all`, see [Switching from beads](../../guides/switching/). `bd init` works in any folder.
 
@@ -3765,7 +3766,8 @@ If you come from beads: `bd dolt push`, `bd dolt pull`, `bd dolt remote` and `bd
 
 [Section titled “Board commands”](#board-commands)
 
-* `bd-lite board`: Show board state, startup setting and address when on.
+* `bd-lite board`: Show board state, startup setting and address when on. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
+* `bd-lite board --open`: Show the same information and open the board in a browser if it is on and a desktop is available. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
 * `bd-lite board start`: Serve the board and print its address. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
 * `bd-lite board start --open`: Serve the board, print its address and open it in a browser when a desktop is available. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
 * `bd-lite board stop`: Turn the board off.
@@ -5300,6 +5302,16 @@ Saves the order of cards dragged on the board.
 JSON: `actor`, ordered `ids` array, `moved` ID, optional `priority`.
 
 Answer: JSON `{"reordered": 2, "moved": "task-example"}`.
+
+### `GET /api/r/<repo>/closed-search`
+
+[Section titled “GET /api/r/\<repo>/closed-search”](#get-apirrepoclosed-search)
+
+Searches all closed items for the board.
+
+Query: `q` matches ID, title and description, optional `label` matches part of a label, `type` and `priority` are exact filters, `limit` defaults to 20. `q` and `label` ignore case and surrounding spaces. Ephemeral items stay out.
+
+Answer: JSON with `items` in list shape, including dependencies, and `total`, which counts all matches before the limit applies. The newest closed items come first, and items closed at the same time sort by ID.
 
 ### `GET /api/upgrade`
 

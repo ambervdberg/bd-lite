@@ -652,7 +652,8 @@ If you come from beads: `bd dolt push`, `bd dolt pull`, `bd dolt remote` and `bd
 
 ## Board commands
 
-- `bd-lite board`: Show board state, startup setting and address when on.
+- `bd-lite board`: Show board state, startup setting and address when on. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
+- `bd-lite board --open`: Show the same information and open the board in a browser if it is on and a desktop is available. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
 - `bd-lite board start`: Serve the board and print its address. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
 - `bd-lite board start --open`: Serve the board, print its address and open it in a browser when a desktop is available. Flags: `--repo <value>`, `--all`, `--base <value>`, `--open`
 - `bd-lite board stop`: Turn the board off.

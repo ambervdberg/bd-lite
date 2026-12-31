@@ -1206,6 +1206,14 @@ JSON: `actor`, ordered `ids` array, `moved` ID, optional `priority`.
 
 Answer: JSON `{"reordered": 2, "moved": "task-example"}`.
 
+### `GET /api/r/<repo>/closed-search`
+
+Searches all closed items for the board.
+
+Query: `q` matches ID, title and description, optional `label` matches part of a label, `type` and `priority` are exact filters, `limit` defaults to 20. `q` and `label` ignore case and surrounding spaces. Ephemeral items stay out.
+
+Answer: JSON with `items` in list shape, including dependencies, and `total`, which counts all matches before the limit applies. The newest closed items come first, and items closed at the same time sort by ID.
+
 ### `GET /api/upgrade`
 
 Reports how a running upgrade is doing.

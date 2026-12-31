@@ -6,7 +6,7 @@ An agent learns `bd` from a guide that a hook prints at the start of each sessio
 
 ### 1. The session starts
 
-The hook runs `bd prime`. It prints a guide of about 75 lines and the repo's saved memories into the agent's context. The guide starts like this:
+The hook runs `bd prime`. It prints a guide of about 75 lines and the repo's saved memories into the agent's context. With the board off, the guide starts like this:
 
 ```text
 # bd: the issue tracker for this repo
@@ -20,6 +20,7 @@ The hook runs `bd prime`. It prints a guide of about 75 lines and the repo's sav
 - Pass `--actor "<your name>"` on each write for history.
 - Give each issue context and acceptance criteria for the next agent.
 - `--json` gives parseable output.
+- When you name an item to the user, write its title, never only its id.
 ```
 
 The rest lists the commands by task: find work, claim, create, update and close, deps, comments, attachments, the human queue and memories. [Items](/bd-lite/how-it-works/items/) explains what is on an item. Run `bd prime` in a registered repo to read all of it.
@@ -171,6 +172,8 @@ To turn the plugin on again, run `claude plugin enable <plugin> --scope <scope>`
 ## What bd prime prints
 
 In a repo that bd-lite tracks, `bd prime` prints the packaged guide and then the repo's saved memories.
+
+The guide's Rules section asks the agent to tell you an item's title when it mentions one, and to link that title to the board when the board is on.
 
 - Outside a git repo, and in a repo the tracker does not know, it prints nothing. The hook runs in each folder you start a session in, so this keeps other projects clean.
 - When the server is down, it still prints the guide, with a warning.

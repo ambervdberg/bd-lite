@@ -63,17 +63,9 @@ Space to switch on or off, Enter to continue
 
 The up and down arrows move the marker. [Agents](/bd-lite/how-it-works/agents/) shows what setup adds for each tool.
 
-### Board at startup?
-
-The last question is about the [board](/bd-lite/how-it-works/board/):
-
-```text
-Serve the board when your computer starts? [Y/n]
-```
-
 ### What setup prints at the end
 
-After the last answer setup does the work and ends like this:
+When setup finishes with the [board](/bd-lite/how-it-works/board/) on, it prints:
 
 ```text
 Done. bd-lite is running.

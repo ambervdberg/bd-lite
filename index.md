@@ -4,7 +4,7 @@ bd-lite is an issue tracker that coding agents use through the `bd` command. It 
 
 To try it, [install](/bd-lite/get-started/install/) it and register your [first repo](/bd-lite/get-started/first-repo/). [What a trial changes on your machine](#what-a-trial-changes-on-your-machine) lists what setup touches and how to leave.
 
-See [What is new](https://github.com/ambervdberg/bd-lite/blob/main/CHANGELOG.md) for the changes in each release.
+See [What is new](https://github.com/ambervdberg/bd-lite/releases) for the changes in each release.
 
 ## What an agent does with it
 
