@@ -90,10 +90,10 @@ function endDrag() {
 
 // A redrawn card is a new element, so the dragged one hands its dimmed look and its drag to the new one.
 function keepDragging(id) {
-  if (!drag || !drag.ghost || drag.card.dataset.id !== id) return;
+  if (!drag || drag.card.dataset.id !== id) return;
   const fresh = findCard(id);
   if (!fresh) return;
-  fresh.classList.add('dragging');
+  if (drag.ghost) fresh.classList.add('dragging');
   drag.card = fresh;
 }
 
@@ -200,7 +200,7 @@ function changesOrder(issue, place) {
 async function reorderInLane(issue, place) {
   const saved = place.ids.map(id => state.issues.get(id));
   applyOrder(issue, place);
-  renderBoard();
+  keepPlace(renderBoard);
 
   try {
     await sendOrder(issue, place);
@@ -209,7 +209,7 @@ async function reorderInLane(issue, place) {
 
   catch (error) {
     for (const item of saved) state.issues.set(item.id, item);
-    renderBoard();
+    keepPlace(renderBoard);
     showError(error.message);
   }
 

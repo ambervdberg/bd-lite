@@ -18,7 +18,7 @@ from bd_lite.client import commands, console, settings
 from bd_lite.client.argv import Call
 from bd_lite.server import writes
 from bd_lite.server.errors import BdError
-from bd_lite.client.api import Api, ApiError, Unreachable
+from bd_lite.client.api import Api, Unreachable
 from bd_lite.server import paths
 
 
@@ -156,34 +156,27 @@ LIST = ("Which AI tools do you want to use with bd-lite?\n> [x] Claude Code\n  [
 
 
 class SetupTest(SetupCase):
-    def test_first_setup_exact_output_board_yes(self):
+    def test_first_setup_exact_output_board_on(self):
         self.found_tools()
         self.assertEqual(self.run_setup(), 0, self.err)
-        self.assertEqual(self.printed(), LIST + "Serve the board when your computer starts? [Y/n] \n\n" + END_ON)
+        self.assertEqual(self.printed(), LIST + END_ON)
+        self.assertEqual(self.questions, [])
         self.assertNotIn("setup_unfinished", self.config())
         self.assertEqual(self.config()["roots"], [str(self.home / "repos")])
         self.assertTrue(agent_hooks.has_entry(agent_hooks.tools()[0]))
         self.assertEqual(self.posts, [("/api/admin/writable", {"writable": True}),
-                                     ("/api/admin/settings", {"key": "board_actor", "value": "Test User"}),
-                                     ("/api/admin/board-startup", {"startup": True}),
-                                     ("/api/admin/board", {"board": True})])
-
-    def test_first_setup_exact_output_board_no(self):
-        self.found_tools()
-        self.answers = ["n"]
-        self.assertEqual(self.run_setup(), 0, self.err)
-        self.assertEqual(self.printed(), LIST + "Serve the board when your computer starts? [Y/n] n\n\n" + END_OFF)
-        self.assertFalse(self.board["board_startup"])
+                                     ("/api/admin/settings", {"key": "board_actor", "value": "Test User"})])
 
     def test_first_setup_no_tools(self):
         self.assertEqual(self.run_setup(), 0)
-        self.assertEqual(self.printed(), "Serve the board when your computer starts? [Y/n] \n\n" + END_ON)
+        self.assertEqual(self.printed(), END_ON)
 
     def test_yes_starts_with_done_and_first_setup_defaults(self):
         self.found_tools()
         self.assertEqual(self.run_setup(yes=True, terminal=lambda: False), 0)
         self.assertEqual(self.printed(), END_ON)
         self.assertEqual(self.questions, [])
+        self.assertFalse(any(path.startswith("/api/admin/board") for path, _ in self.posts))
         self.assertTrue(agent_hooks.has_entry(agent_hooks.tools()[0]))
 
     def test_rerun_keeps_mode_roots_token_and_tool_choices(self):
@@ -197,16 +190,16 @@ class SetupTest(SetupCase):
         self.keys = ["enter"]
         self.assertEqual(self.run_setup(), 0)
         self.assertEqual(self.config(), data)
-        self.assertIn("Serve the board when your computer starts? [y/N]", self.printed())
-        self.assertFalse(self.board["board"])
+        self.assertEqual(self.questions, [])
+        self.assertFalse(any(path.startswith("/api/admin/board") for path, _ in self.posts))
+        self.assertEqual(self.board, {"board": False, "board_startup": False})
         self.assertTrue(self.printed().endswith(END_OFF))
 
     def test_rerun_board_on_exact_output(self):
         self.assertEqual(self.run_setup(yes=True), 0)
         self.reset_output()
-        self.answers = [""]
         self.assertEqual(self.run_setup(), 0)
-        self.assertEqual(self.printed(), "Serve the board when your computer starts? [Y/n] \n\n" + END_ON)
+        self.assertEqual(self.printed(), END_ON)
 
     def test_failed_first_setup_retries_all_tools(self):
         self.found_tools()
@@ -311,16 +304,14 @@ class SetupTest(SetupCase):
         self.found_tools()
         real = self.tmp / "bd"
         real.touch()
-        for where in ("beads", "tools", "board", "token"):
+        for where in ("beads", "tools", "token"):
             for error in (KeyboardInterrupt(), EOFError()):
                 with self.subTest(where=where, error=type(error).__name__):
                     self.reset_output()
-                    self.answers = [error] if where in ("beads", "token") else ["y", error]
+                    self.answers = ["y"] if where == "tools" else [error]
                     self.keys = [error] if where == "tools" else ["enter"]
                     before = {p: p.read_bytes() for p in self.tmp.rglob("*") if p.is_file()}
                     given = {"server_url": "http://remote:8790"} if where == "token" else {"real_bd": str(real)}
-                    if where == "tools":
-                        self.answers = ["y"]
                     self.assertEqual(self.run_setup(**given), 1)
                     self.assertEqual("".join(self.err), "\nStopped. Nothing changed.\n")
                     self.assertEqual(before, {p: p.read_bytes() for p in self.tmp.rglob("*") if p.is_file()})
@@ -339,38 +330,29 @@ class SetupTest(SetupCase):
             self.assertEqual(self.posts, [])
 
     def test_details_prints_paths_and_results_only_after_questions(self):
+        self.found_tools()
         self.assertEqual(self.run_setup(details=True), 0)
         text = self.printed()
         self.assertIn(f"Write config.json and the mode file in {settings.config_home()}", text)
         self.assertIn("  Services installed.\n", text)
         self.assertIn("\n\nDone. bd-lite is running.\n", text)
-        self.assertLess(text.index("Serve the board"), text.index("Write config"))
+        self.assertLess(text.index("Which AI tools"), text.index("Write config"))
         self.assertLess(text.index("Services installed."), text.index("Done."))
-
-    def test_board_default_when_own_server_stopped_is_none(self):
-        self.assertEqual(self.run_setup(yes=True), 0)
-        self.started = False
-        self.reset_output()
-        self.answers = [""]
-        with mock.patch.object(services, "own_server_answers", return_value=False):
-            self.assertEqual(self.run_setup(), 0)
-        self.assertIn("[y/n, Enter keeps it as it is]", self.printed())
-        self.assertFalse(any(path.startswith("/api/admin/board") for path, _ in self.posts))
-        self.assertTrue(all(started for _, started in self.gets))
 
     def test_yes_rerun_reads_no_settings_before_start_and_keeps_board(self):
         self.save({"server_url": "http://127.0.0.1:8797", "token": "secret"})
         self.board.update(board=False, board_startup=False)
         with mock.patch.object(services, "own_server_answers", side_effect=AssertionError("early health")):
             self.assertEqual(self.run_setup(yes=True, terminal=lambda: False), 0)
-        self.assertTrue(all(started for _, started in self.gets))
-        self.assertFalse(self.board["board"])
+        self.assertEqual(self.gets, [("/api/settings", True)])
+        self.assertEqual(self.questions, [])
+        self.assertFalse(any(path.startswith("/api/admin/board") for path, _ in self.posts))
+        self.assertEqual(self.board, {"board": False, "board_startup": False})
 
-    def test_older_server_board_default_and_login_link(self):
+    def test_older_server_board_login_link(self):
         self.save({"server_url": "http://127.0.0.1:8797", "token": "t k"})
         self.board = {"board": True}
         self.assertEqual(self.run_setup(), 0)
-        self.assertIn("[Y/n]", self.printed())
         self.assertIn("Board: http://127.0.0.1:8797/board/login?token=t+k", self.printed())
 
     def test_final_local_settings_failure_is_a_failed_step(self):
@@ -384,16 +366,6 @@ class SetupTest(SetupCase):
             self.assertEqual(self.run_setup(yes=True), 1)
         self.assertEqual("".join(self.err), "bd-lite setup stopped before it could read the board state. "
                          "Run bd-lite setup again.\n")
-
-    def test_board_api_failure_is_a_failed_step(self):
-        def fail(path, body):
-            if path == "/api/admin/board":
-                raise ApiError(403, "board refused", 1, [], None)
-            return {}
-        with mock.patch.object(Api, "post", side_effect=fail):
-            self.assertEqual(self.run_setup(yes=True), 1)
-        self.assertIn("could not set the board choice:\nboard refused", "".join(self.err))
-        self.assertTrue(self.config()["setup_unfinished"])
 
     def test_roots_flag_wins(self):
         self.assertEqual(self.run_setup(yes=True, roots=str(self.tmp / "other")), 0)
@@ -503,7 +475,7 @@ class BeadsTest(SetupCase):
     def test_beads_mode_rerun_never_asks_switch(self):
         self.save({"real_bd": str(self.real)}, "beads")
         self.assertEqual(self.run_setup(), 0)
-        self.assertEqual(len(self.questions), 1)
+        self.assertEqual(self.questions, [])
         self.assertEqual(settings.read_mode(), "beads")
 
     def test_failed_disable_warns_and_continues(self):

@@ -71,15 +71,6 @@ def plan(args, asker: Asker, *, platform: str, registry, runner, cwd: Path,
         token = asker.secret("Server token", default)
     names = [tool.name for tool in found]
     wanted = asker.tools(names, set(names) if first else {tool.name for tool in found if tool.connected}, platform)
-    board = True if first else None
-    if here and not asker.assume_yes:
-        if not first and services.own_server_answers(saved.server_url):
-            try:
-                current = api().get("/api/settings")
-                board = current.get("board_startup", current.get("board", False))
-            except (Unreachable, ApiError):
-                board = None
-        board = asker.yes_no("Serve the board when your computer starts?", board)
     roots = args.roots
     if roots is None and here and not saved.roots:
         roots = os.pathsep.join(str(path) for path in setup_find.suggest_roots(cwd, Path.home()))
@@ -91,7 +82,7 @@ def plan(args, asker: Asker, *, platform: str, registry, runner, cwd: Path,
                    lambda: [f"linked {name}" for name in setup_path.link_commands(platform)]),
               path_step(platform, registry)]
     if here:
-        steps += server_steps(platform, runner, board)
+        steps += server_steps(platform, runner)
     for tool in found:
         if tool.name in wanted:
             steps.append(Step(f"connect {tool.name}", f"Connect {tool.detail}", tool.connect))

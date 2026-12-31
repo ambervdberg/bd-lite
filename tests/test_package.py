@@ -41,7 +41,7 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(project["urls"], {
             "Homepage": "https://github.com/ambervdberg/bd-lite",
             "Documentation": "https://ambervdberg.github.io/bd-lite/",
-            "Changelog": "https://github.com/ambervdberg/bd-lite/blob/main/CHANGELOG.md",
+            "Changelog": "https://github.com/ambervdberg/bd-lite/releases",
             "Issues": "https://github.com/ambervdberg/bd-lite/issues",
         })
         self.assertEqual(set(project["classifiers"]), {

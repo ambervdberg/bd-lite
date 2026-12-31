@@ -9,6 +9,7 @@
 - Pass `--actor "<your name>"` on each write for history.
 - Give each issue context and acceptance criteria for the next agent.
 - `--json` gives parseable output.
+- {item_rule}
 
 ## Find work
 

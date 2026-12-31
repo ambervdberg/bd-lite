@@ -3,6 +3,10 @@ const ALLOWED_PARENTS = /*PARENTS*/[];
 const STATUSES = ['deferred', 'open', 'in_progress', 'blocked', 'closed'];
 const COLUMNS = ['deferred', 'open', 'ready', 'in_progress', 'blocked', 'closed'];
 const byId = id => document.getElementById(id);
+// Files picked for an item that does not exist yet. Nothing leaves the browser before Create.
+let createFiles = {files: [], busy: false};
+// A late failure of a closed New bead panel, kept until the user is back on the board.
+let boardError = '';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 const REPO_KEY = 'bd-lite-board-repo';
@@ -12,7 +16,7 @@ const FOLDS_KEY = 'bd-lite-board-folds';
 const HUMAN_LABEL = 'human';
 const state = {repos: [], repo: '', issues: new Map(), ready: new Set(), seq: 0, writable: false, serverWritable: false,
   beadsRepos: new Set(), actor: 'board', open: null, returnCard: null,
-  parent: '', errorField: '', humanSaving: false, needsYou: false, base: null, polling: false, pollAgain: false,
+  parent: '', errorText: '', errorField: '', humanSaving: false, needsYou: false, base: null, polling: false, pollAgain: false,
   loaded: false, generation: 0, streaming: false, upgrading: false, newVersion: '', version: ''};
 
 const UPGRADE_FAILURES = {
@@ -38,7 +42,11 @@ const repoPath = (repo, route) => '/api/r/' + encodeURIComponent(repo) + '/' + r
 async function readAnswer(response) {
   const text = await response.text();
   const answer = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new Error((answer && answer.error) || 'HTTP ' + response.status);
+  if (!response.ok) {
+    const error = new Error((answer && answer.error) || 'HTTP ' + response.status);
+    error.status = response.status;
+    throw error;
+  }
   return answer;
 }
 
@@ -55,10 +63,20 @@ async function post(path, body, {readonlyOnConflict = true} = {}) {
 
 // `field` is the input whose action failed. It takes focus now and again when the error is dismissed.
 function showError(text, field = '') {
-  byId('error').textContent = text;
+  state.errorText = text;
   state.errorField = text ? field : '';
   syncError();
-  if (text && field) byId(field).focus();
+  if (!text || !field) return;
+  const input = byId(field);
+  input.focus();
+  // Enter leaves focus in place, so focus() does not scroll to a field the error line pushed away.
+  if (input.closest('#d-body')) keepClear(input);
+}
+
+function clearFieldError(event) {
+  const field = event.currentTarget;
+  field.removeAttribute('aria-invalid');
+  if (state.errorField === field.id) showError('');
 }
 
 // Hides the error and hands focus back to the field that caused it, with its text kept for a fix.
@@ -66,14 +84,21 @@ function dismissError() {
   const field = state.errorField;
   showError('');
   if (field) byId(field).focus();
+  else if (!byId('detail').hidden) byId('d-heading').focus({preventScroll: true});
+  else if (!byId('create').hidden) byId('c-heading').focus({preventScroll: true});
+  else focusBoardAction();
+}
+
+function focusBoardAction() {
+  byId(document.body.classList.contains('readonly') ? 'f-text' : 'new').focus();
 }
 
 // An open panel covers the page error at phone width, so the error shows inside that panel.
 function syncError() {
-  const text = byId('error').textContent;
+  const text = state.errorText;
   const place = !byId('detail').hidden ? 'd-error' : !byId('create').hidden ? 'c-error' : 'error';
   for (const id of ['error', 'd-error', 'c-error']) {
-    if (id !== 'error') byId(id).querySelector('.msg').textContent = text;
+    byId(id).querySelector('.msg').textContent = text;
     byId(id).hidden = !text || id !== place;
   }
 }
@@ -98,27 +123,38 @@ function syncWritable() {
   byId('banner').hidden = state.writable;
   byId('d-readonly-note').hidden = detailWritable;
   for (const control of document.querySelectorAll('.edit-ctl')) control.disabled = !detailWritable;
-  if (!state.writable) byId('create').hidden = true;
+  const closingCreate = !state.writable && !byId('create').hidden;
+  if (closingCreate) byId('create').hidden = true;
   syncOpenPanel();
+  if (closingCreate) focusBoardAction();
 }
 
 // Only the create panel needs a dim layer.
 function syncOpenPanel() {
+  if (byId('create').hidden && (createFiles.files.length || createFiles.busy)) resetCreateFiles();
   byId('backdrop').hidden = byId('create').hidden;
+  if (boardError && byId('create').hidden && byId('detail').hidden) showBoardError(boardError);
   syncError();
 }
 
+function showBoardError(text) {
+  boardError = text;
+  if (byId('create').hidden && byId('detail').hidden) {
+    showError(boardError);
+    boardError = '';
+  }
+}
+
 // The top bar and error bar of an opened item are sticky and change height, so focus scrolling keeps both free.
+function sizeBars() {
+  for (const [name, bar] of [['head', document.querySelector('#detail .panel-head')], ['error', byId('d-error')]]) {
+    document.documentElement.style.setProperty('--detail-' + name + '-height', bar.getBoundingClientRect().height + 'px');
+  }
+}
 if (typeof ResizeObserver !== 'undefined') {
-  const head = document.querySelector('#detail .panel-head');
-  const error = document.getElementById('d-error');
-  const observer = new ResizeObserver(() => {
-    for (const [name, bar] of [['head', head], ['error', error]]) {
-      document.documentElement.style.setProperty('--detail-' + name + '-height', bar.getBoundingClientRect().height + 'px');
-    }
-  });
-  observer.observe(head);
-  observer.observe(error);
+  const observer = new ResizeObserver(sizeBars);
+  observer.observe(document.querySelector('#detail .panel-head'));
+  observer.observe(document.getElementById('d-error'));
 }
 
 function columnOf(issue) {
@@ -140,6 +176,193 @@ const needsUser = issue => issue.status !== 'closed' && (issue.labels || []).inc
 // The four filter inputs. Needs you is a view with its own lane text, so they are not here.
 const FILTER_INPUTS = ['f-text', 'f-label', 'f-type', 'f-priority'];
 
+// Search folds are temporary so clearing restores the user's own folds.
+const search = {key: '', auto: new Set(), manual: {}, older: new Set(), asked: '', answered: '', total: 0,
+  run: 0, pending: false, failed: false, timer: 0, closedTotal: 0, slow: false, slowTimer: 0,
+  left: null, home: '', tapped: '', phoneKey: '', decide: false};
+const FOLDING = ['deferred', 'closed'];
+const CLOSED_SHOWN = 20;
+const SEARCH_WAIT_MS = 250;
+const searchText = () => byId('f-text').value.trim().toLowerCase();
+const laneSize = status => status === 'closed' && searchText()
+  ? state.needsYou ? 0 : Math.max(search.closedTotal, search.answered === closedKey() ? search.total : 0)
+  : byId('col-' + status).children.length;
+
+function closedKey() {
+  if (!searchText() || state.needsYou || !state.loaded) return '';
+  return [state.repo, searchText(), ...FILTER_INPUTS.slice(1).map(id => byId(id).value.trim())].join('\n');
+}
+
+// A redraw makes new cards, so the focused card and the scroll of each lane are put back. The sideways scroll
+// survives by itself, and putting it back would hide a lane that the search just opened and scrolled into view.
+function keepPlace(draw) {
+  const focused = document.activeElement?.closest?.('.card')?.dataset.id;
+  const tops = COLUMNS.map(status => byId('col-' + status).scrollTop);
+  draw();
+  COLUMNS.forEach((status, index) => {
+    const lane = byId('col-' + status);
+    if (lane.scrollTop === 0) lane.scrollTop = tops[index];
+  });
+  const card = focused && findCard(focused);
+  if (card && card !== document.activeElement) card.focus({preventScroll: true});
+  if (drag) keepDragging(drag.card.dataset.id);
+}
+
+const isRecentClose = issue => Date.parse(issue.closed_at || '') >= Date.now() - WEEK_MS;
+
+function dropOlder() {
+  for (const id of search.older) {
+    const issue = state.issues.get(id);
+    if (issue?.status === 'closed' && !isRecentClose(issue) && id !== state.open && id !== drag?.card.dataset.id) {
+      state.issues.delete(id);
+    }
+  }
+  search.older.clear();
+}
+
+// The board holds closed items of the last 7 days, so older ones come from the server while the user types.
+function askOlder(force) {
+  const asked = closedKey();
+  if (!force && asked === search.asked) return;
+  const changed = asked !== search.asked;
+  search.asked = asked;
+  clearTimeout(search.timer);
+  const run = ++search.run;
+  if (!asked) {
+    clearTimeout(search.slowTimer);
+    search.slowTimer = 0;
+    search.pending = search.failed = search.slow = false;
+    search.answered = '';
+    search.total = 0;
+    return dropOlder();
+  }
+  if (changed) {
+    clearTimeout(search.slowTimer);
+    search.slowTimer = 0;
+    search.slow = false;
+    search.answered = '';
+  }
+  search.pending = true;
+  // Only a slow answer gets a line of its own, so a quick one does not blink.
+  if (!search.slowTimer && !search.slow) {
+    search.slowTimer = setTimeout(() => {
+      search.slowTimer = 0;
+      search.slow = search.pending;
+      updateCounts();
+    }, 500);
+  }
+  const names = state.repo ? [state.repo] : state.repos.map(item => item.name);
+  const params = new URLSearchParams({q: searchText(), label: byId('f-label').value.trim(),
+    type: byId('f-type').value, priority: byId('f-priority').value, limit: String(CLOSED_SHOWN)});
+  search.timer = setTimeout(async () => {
+    let found = null;
+    let total = 0;
+    try {
+      const lists = await Promise.all(names.map(async name => {
+        const answer = await getJson(repoPath(name, 'closed-search') + '?' + params);
+        return {items: answer.items.map(item => ({...item, repo: name})), total: answer.total};
+      }));
+      found = lists.flatMap(list => list.items).sort((a, b) => closedBefore(a, b) ? -1 : closedBefore(b, a) ? 1 : 0)
+        .slice(0, CLOSED_SHOWN);
+      total = lists.reduce((sum, list) => sum + list.total, 0);
+    } catch (error) { /* The search error bar reports the failed request. */ }
+    if (run !== search.run || closedKey() !== asked) return;
+    clearTimeout(search.slowTimer);
+    search.slowTimer = 0;
+    search.pending = false;
+    search.slow = false;
+    // The bar goes with its focused button, so focus moves to the field.
+    if (found && document.activeElement === byId('search-again')) byId('f-text').focus();
+    search.failed = !found;
+    if (found) {
+      search.decide = search.answered !== asked;
+      search.answered = asked;
+      search.total = total;
+      dropOlder();
+      for (const item of found) {
+        search.older.add(item.id);
+        if (!state.issues.has(item.id)) state.issues.set(item.id, item);
+      }
+    }
+    keepPlace(() => { drawLane('closed'); updateCounts(); });
+  }, force ? 0 : SEARCH_WAIT_MS);
+}
+
+// A new filter text decides again which folded lanes open. A poll only adds, so a lane never folds under the user.
+function syncSearch() {
+  const active = filtersSet();
+  const key = FILTER_INPUTS.map(id => byId(id).value.trim()).join('\n') + '\n' + state.repo;
+  if (key !== search.key) {
+    search.key = key;
+    search.decide = true;
+    search.auto.clear();
+    // A fold belongs to the word it was made for, else the next word's only match stays hidden.
+    for (const status of FOLDING) if (search.manual[status]) delete search.manual[status];
+  }
+  // Only a new text or its answer opens a lane. A live change just colours it, so lanes do not move while the user reads.
+  const decide = search.decide;
+  search.decide = false;
+  const board = document.querySelector('.board');
+  if (active && search.left === null) search.left = board.scrollLeft;
+  if (!active) search.manual = {};
+  const wantsOpen = status => status in search.manual ? !search.manual[status] : folds[status] === false;
+  if (active && decide) {
+    const seen = COLUMNS.some(status => laneSize(status) && (!FOLDING.includes(status)
+      || wantsOpen(status) || (search.auto.has(status) && !(status in search.manual))));
+    if (!seen) for (const status of FOLDING) if (laneSize(status) && !(status in search.manual)) search.auto.add(status);
+  }
+  for (const status of FOLDING) {
+    const column = byId('col-' + status).closest('.col');
+    const folded = !(wantsOpen(status) || (active && search.auto.has(status) && !(status in search.manual)));
+    applyFold(status, folded);
+    const rail = column.querySelector('.rail');
+    const hit = active && laneSize(status) > 0;
+    rail.classList.toggle('has-matches', hit);
+    rail.querySelector('.rail-unit').textContent = !hit ? '' : laneSize(status) === 1 ? 'match' : 'matches';
+  }
+  if (active && decide) showMatchLane(board);
+  if (!active && search.left !== null) { board.scrollLeft = search.left; search.left = null; }
+  syncPhoneSearch(active);
+}
+
+// Lanes scroll sideways on a narrow window, so the only match can sit outside it, also in a lane the user keeps open.
+function showMatchLane(board) {
+  const lanes = COLUMNS.filter(laneSize).map(status => byId('col-' + status).closest('.col')).filter(column => !column.classList.contains('folded'));
+  const edges = board.getBoundingClientRect();
+  // A folded lane with matches is pinned over the lanes at its own side.
+  const pinned = status => byId('rail-' + status).closest('.rail.has-matches')?.closest('.col.folded')?.getBoundingClientRect();
+  const from = pinned('deferred')?.right ?? edges.left;
+  const to = pinned('closed')?.left ?? edges.right;
+  const inSight = lanes.some(column => {
+    const {left, right} = column.getBoundingClientRect();
+    return left >= from - 1 && right <= to + 1;
+  });
+  if (!inSight && lanes[0]?.scrollIntoView) lanes[0].scrollIntoView({block: 'nearest', inline: 'nearest'});
+}
+
+function showPhoneTab(status) {
+  const tab = document.querySelector('#colnav button[data-status="' + status + '"]');
+  if (tab.scrollIntoView) tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
+}
+
+// On a phone a search shows only the tabs with a match, work lanes first, and a cleared one goes back to the user's tab.
+function syncPhoneSearch(active) {
+  const withMatch = COLUMNS.filter(laneSize);
+  for (const button of document.querySelectorAll('#colnav button')) button.hidden = active && withMatch.length > 0 && !withMatch.includes(button.dataset.status);
+  const current = document.querySelector('.col.shown')?.dataset.status;
+  if (!active) {
+    if (search.home) { showPhoneColumn(search.home); showPhoneTab(search.home); }
+    search.home = search.tapped = '';
+    search.phoneKey = '';
+    return;
+  }
+  search.home ||= current;
+  if (!withMatch.length) return;
+  const wanted = [search.tapped, search.home, 'open', 'ready', 'in_progress', 'blocked', 'deferred', 'closed'].find(status => withMatch.includes(status));
+  if (search.phoneKey !== search.key || !withMatch.includes(current)) { showPhoneColumn(wanted); showPhoneTab(wanted); }
+  search.phoneKey = search.key;
+}
+
 function filtersSet() {
   return FILTER_INPUTS.some(id => byId(id).value.trim() !== '');
 }
@@ -147,7 +370,7 @@ function filtersSet() {
 function shown(issue) {
   if (!inView(issue)) return false;
   if (state.needsYou && !needsUser(issue)) return false;
-  if (issue.status === 'closed' && !(Date.parse(issue.closed_at || '') >= Date.now() - WEEK_MS)) return false;
+  if (issue.status === 'closed' && !isRecentClose(issue) && !(searchText() && search.older.has(issue.id))) return false;
   const text = byId('f-text').value.trim().toLowerCase();
   const label = byId('f-label').value.trim().toLowerCase();
   const type = byId('f-type').value;
@@ -325,18 +548,38 @@ function placeCard(issue) {
   list.insertBefore(cardFor(issue), next || null);
 }
 
+// A screen reader reads a live region again when its text is set, so the same text is left alone.
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 function updateCounts() {
   const noMatch = filtersSet() && COLUMNS.every(status => !byId('col-' + status).children.length);
-  byId('no-match').hidden = !noMatch;
+  // A wait for the server keeps the note as it is, so it does not blink on each key.
+  if (!noMatch || !search.pending || search.slow) {
+    setText(byId('no-match-text'), state.needsYou ? 'No matches that need you.'
+      : search.failed ? 'No matches. Closed shows the last 7 days.'
+      : search.slow ? 'Searching closed items...'
+      : searchText() ? 'No matches, open or closed.' : 'No matches. Closed shows the last 7 days.');
+    byId('no-match').hidden = !noMatch;
+  }
+  byId('search-failed').hidden = !search.failed;
+  byId('search-again').setAttribute('aria-busy', String(search.pending));
+  setText(byId('search-again'), search.pending ? 'Trying...' : 'Try again');
+  byId('closed-name').textContent = searchText() ? 'Closed' : 'Closed, 7 days';
   document.body.classList.toggle('no-match', noMatch);
   for (const status of COLUMNS) {
-    const count = String(byId('col-' + status).children.length);
-    byId('count-' + status).textContent = count;
-    byId('nav-' + status).textContent = count;
+    const cards = byId('col-' + status).children.length;
+    const count = String(laneSize(status));
+    const shownCount = cards < laneSize(status) ? cards + ' of ' + count : count;
+    byId('count-' + status).textContent = shownCount;
+    byId('nav-' + status).textContent = shownCount;
     const rail = byId('rail-' + status);
     if (rail) rail.textContent = count;
     byId('col-' + status).dataset.empty = emptyLaneText();
   }
+  // After the counts, since a longer count moves the phone tab that has to scroll into view.
+  syncSearch();
 
   // The count ignores the other filters, so it always says how many beads wait on the user.
   const waiting = [...state.issues.values()].filter(issue => !issue.ephemeral && needsUser(issue)
@@ -348,15 +591,19 @@ function updateCounts() {
 
 // The line an empty lane shows under the Needs you view. CSS shows it only when the lane is empty.
 function emptyLaneText() {
-  return state.needsYou ? 'Nothing needs you here.' : '';
+  return filtersSet() ? 'No matches here.' : state.needsYou ? 'Nothing needs you here.' : '';
+}
+
+function drawLane(status) {
+  const lane = [...state.issues.values()].filter(issue => shown(issue) && columnOf(issue) === status);
+  const all = sortLane(lane);
+  if (status === 'closed') search.closedTotal = all.length;
+  byId('col-' + status).replaceChildren(...(status === 'closed' && searchText() ? all.slice(0, CLOSED_SHOWN) : all).map(cardFor));
 }
 
 function renderBoard() {
-  for (const status of COLUMNS) {
-    const lane = [...state.issues.values()].filter(issue => shown(issue) && columnOf(issue) === status);
-    byId('col-' + status).replaceChildren(...sortLane(lane).map(cardFor));
-  }
-
+  askOlder(false);
+  for (const status of COLUMNS) drawLane(status);
   updateCounts();
 }
 
@@ -392,6 +639,9 @@ async function loadBoard() {
     const names = state.repo ? [state.repo] : state.repos.map(repo => repo.name);
     const lists = await Promise.all(names.map(loadRepo));
     if (generation !== state.generation) return;
+    search.older.clear();
+    search.asked = '';
+    search.answered = '';
     state.issues = new Map(lists.flatMap(list => list.items).map(item => [item.id, item]));
     state.ready = new Set(lists.flatMap(list => list.ready));
     // The seq is read before the lists, so a change made in between comes again in the next poll and is never lost.
@@ -440,8 +690,14 @@ for (const button of document.querySelectorAll('[data-fold]')) {
     // An opened column can land past the edge of the sideways lane scroll.
     if (!folded && column.scrollIntoView) column.scrollIntoView({block: 'nearest', inline: 'nearest'});
     column.querySelector(folded ? '.rail' : '.fold').focus({preventScroll: true});
+    if (filtersSet()) {
+      search.manual[status] = folded;
+      updateCounts();
+      return;
+    }
     const saved = {};
     for (const name of ['deferred', 'closed']) saved[name] = byId('col-' + name).closest('.col').classList.contains('folded');
+    Object.assign(folds, saved);
     try { localStorage.setItem(FOLDS_KEY, JSON.stringify(saved)); } catch (error) { /* Blocked storage keeps this visit's pick. */ }
   });
 }
@@ -510,7 +766,7 @@ function showPhoneColumn(status) {
 }
 
 function movePhoneColumnToShownCards() {
-  if (!state.needsYou) return;
+  if (!state.needsYou || filtersSet()) return;
   if (document.querySelector('.col.shown .card')) return;
   const status = COLUMNS.find(status => byId('col-' + status).children.length);
   if (!status) return;
@@ -581,6 +837,16 @@ byId('needs-you').addEventListener('click', () => {
   movePhoneColumnToShownCards();
 });
 for (const id of FILTER_INPUTS) byId(id).addEventListener('input', renderBoard);
+byId('search-again').addEventListener('click', () => {
+  if (search.pending) return;
+  askOlder(true);
+  updateCounts();
+});
+// Chrome leaves a card alone that is partly in view, also when a folded lane with matches covers the rest.
+document.querySelector('.board').addEventListener('focusin', event => {
+  if (!event.target.matches('.card:focus-visible') || !document.querySelector('.col.folded .rail.has-matches')) return;
+  event.target.closest('.col').scrollIntoView({block: 'nearest', inline: 'nearest'});
+});
 byId('clear-filters').addEventListener('click', () => {
   for (const id of FILTER_INPUTS) byId(id).value = '';
   renderBoard();
@@ -588,7 +854,9 @@ byId('clear-filters').addEventListener('click', () => {
 });
 byId('colnav').addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (button) showPhoneColumn(button.dataset.status);
+  if (!button) return;
+  if (search.home) search.tapped = button.dataset.status;
+  showPhoneColumn(button.dataset.status);
 });
 byId('colnav').addEventListener('focusin', event => {
   const button = event.target.closest('button');
@@ -747,6 +1015,7 @@ async function poll() {
 // Redraws only the cards the changes touch, so a card the user looks at does not jump on each poll.
 function applyChanges(changed, extraIds = [], deleted = []) {
   const touched = new Set(extraIds);
+  let refreshClosed = deleted.length > 0;
   for (const id of deleted) {
     state.issues.delete(id);
     state.ready.delete(id);
@@ -754,6 +1023,8 @@ function applyChanges(changed, extraIds = [], deleted = []) {
   }
   for (const item of changed) {
     if (state.repo && item.repo !== state.repo) continue;
+    const before = state.issues.get(item.id);
+    refreshClosed ||= !before || before.status === 'closed' || item.status === 'closed';
     state.issues.set(item.id, item);
     touched.add(item.id);
   }
@@ -761,14 +1032,18 @@ function applyChanges(changed, extraIds = [], deleted = []) {
   for (const item of state.issues.values()) {
     if ((item.dependencies || []).some(dep => touched.has(dep.depends_on_id))) touched.add(item.id);
   }
-  // Take every touched card out first, so none is placed against a stale rank of another.
-  for (const id of touched) findCard(id)?.remove();
-  for (const id of touched) {
-    const item = state.issues.get(id);
-    if (item && shown(item)) placeCard(item);
-    keepDragging(id);
-  }
-  updateCounts();
+  refreshClosed ||= [...touched].some(id => !state.issues.has(id) || state.issues.get(id).status === 'closed');
+  if (searchText() && refreshClosed) askOlder(true);
+  keepPlace(() => {
+    // Removing all touched cards first avoids placing one against another's stale rank.
+    for (const id of touched) findCard(id)?.remove();
+    for (const id of touched) {
+      const item = state.issues.get(id);
+      if (item && shown(item) && !(searchText() && columnOf(item) === 'closed')) placeCard(item);
+    }
+    if (searchText() && touched.size) drawLane('closed');
+    updateCounts();
+  });
   if (state.open && state.issues.has(state.open) && touched.has(state.open)) refreshDetail(state.issues.get(state.open));
 }
 
@@ -826,6 +1101,7 @@ function fillDetailStatus(issue) {
   byId('d-defer').textContent = until ? 'Deferred until ' + until : '';
 }
 
+const SAVE_CLASH_PREFIX = 'Changed elsewhere while you edited: ';
 const DETAIL_INPUTS = {title: 'd-title', description: 'd-description', acceptance_criteria: 'd-acceptance',
   assignee: 'd-assignee', priority: 'd-priority', issue_type: 'd-type', labels: 'd-labels'};
 // The fields that show their text rendered, with an Edit button that swaps in the text box.
@@ -874,7 +1150,10 @@ function fillDetail(issue) {
   closeHumanNote();
   byId('d-reason').value = '';
   byId('d-comment').value = '';
-  for (const id of ['d-dep-id', 'd-parent-id', 'd-child-id']) byId(id).value = '';
+  for (const id of ['d-dep-id', 'd-parent-id', 'd-child-id']) {
+    byId(id).value = '';
+    byId(id).removeAttribute('aria-invalid');
+  }
   for (const id of ['d-parent', 'd-children', 'd-deps', 'd-comments', 'd-events']) byId(id).replaceChildren();
   for (const button of document.querySelectorAll('#detail .add-link')) {
     byId(button.getAttribute('aria-controls')).hidden = true;
@@ -926,15 +1205,24 @@ function closeEditors() {
 // Discard restores all fields so the saved view and inputs agree.
 function cancelEdits() {
   for (const [field, id] of Object.entries(DETAIL_INPUTS)) byId(id).value = state.base[field];
+  byId('d-title').removeAttribute('aria-invalid');
+  if (state.errorField === 'd-title' || state.errorText.startsWith(SAVE_CLASH_PREFIX)) showError('');
   growEditors();
   closeEditors();
   syncSave();
+  // A field changed elsewhere takes its new value, so the next Save does not clash again.
+  const issue = state.issues.get(state.open);
+  if (issue) refreshDetail(issue);
 }
 
 // Save is on only while a field differs from the saved value.
 function syncSave() {
   const typed = inputValues();
-  byId('d-save').closest('.save-bar').hidden = !state.base || Object.keys(DETAIL_INPUTS).every(field => typed[field] === state.base[field]);
+  const bar = byId('d-save').closest('.save-bar');
+  const hidden = !state.base || Object.keys(DETAIL_INPUTS).every(field => typed[field] === state.base[field]);
+  const moveFocus = hidden && !bar.hidden && bar.contains(document.activeElement);
+  bar.hidden = hidden;
+  if (moveFocus) byId('d-heading').focus({preventScroll: true});
 }
 
 // A poll brought a new version of the open bead. Fields the user has not touched take the server value.
@@ -1160,6 +1448,7 @@ async function openDetail(id) {
   syncWritable();
   byId('create').hidden = true;
   showError('');
+  byId('d-title').removeAttribute('aria-invalid');
   fillDetail(issue);
   byId('detail').hidden = false;
   window.scrollTo(0, 0);
@@ -1175,11 +1464,12 @@ function openCard(id) {
   // A card behind an open bead can still get a key. A second entry would make close land on the first bead.
   if (hashBeadId()) history.replaceState(history.state, '', beadUrl(id));
   else history.pushState({boardFull: true}, '', beadUrl(id));
-  openDetail(id);
+  return openDetail(id);
 }
 
 // A full screen bead closes to the board, and its hash goes too.
 function closePanels() {
+  const creating = !byId('create').hidden;
   const id = state.returnCard || state.open;
   closeHumanNote();
   if (hashBeadId()) dropBeadHash();
@@ -1190,7 +1480,8 @@ function closePanels() {
   showError('');
   syncWritable();
   const card = id && findCard(id);
-  if (card) card.focus();
+  if (creating) focusBoardAction();
+  else if (card) card.focus();
 }
 
 // Sends one write about the open bead. `repo` is only set for a dep that lives in another repo.
@@ -1200,10 +1491,11 @@ function detailWrite(route, body, repo = '', fail = {}) {
 
 // Plain words for the server refusals of the parent and child actions. Other texts pass through.
 function familyError(message, kind, id) {
+  if (/no issue found matching/.test(message)) return 'No bead found with id ' + id + '.';
+  if (kind === 'dependency') return message;
   if (/would create a cycle/.test(message)) {
     return 'Cannot ' + (kind === 'parent' ? 'set this parent' : 'add this child') + '. It would make a loop.';
   }
-  if (/no issue found matching/.test(message)) return 'No bead found with id ' + id + '.';
   const second = /^(\S+) already has parent/.exec(message);
   return second ? second[1] + ' already has a parent. Remove it first.' : message;
 }
@@ -1213,10 +1505,19 @@ function familyError(message, kind, id) {
 async function detailRun(send, fail = {}) {
   const issue = state.issues.get(state.open);
   if (!issue) return false;
+  const field = fail.field && byId(fail.field);
+  const value = field?.value;
+  const base = state.base;
+  field?.removeAttribute('aria-invalid');
   try {
     await send(issue);
     showError('');
   } catch (error) {
+    if (field && state.open === issue.id && state.base === base && field.value === value &&
+        (/no issue found matching|would create a cycle|cannot depend on itself/.test(error.message) ||
+         (fail.field === 'd-child-id' && /already has parent/.test(error.message)))) {
+      field.setAttribute('aria-invalid', 'true');
+    }
     showError(fail.explain ? fail.explain(error.message) : error.message, fail.field);
     return false;
   }
@@ -1230,7 +1531,8 @@ async function saveDetail() {
   if (!issue) return;
   const typed = inputValues();
   if (!typed.title) {
-    showError('A bead needs a title.');
+    byId('d-title').setAttribute('aria-invalid', 'true');
+    showError('A bead needs a title.', 'd-title');
     return;
   }
   // Diff against the panel's base, not the live bead, so fields the user left alone never undo a change from elsewhere.
@@ -1242,7 +1544,7 @@ async function saveDetail() {
   const server = detailValues(issue);
   const clash = changed.filter(field => server[field] !== state.base[field]);
   if (clash.length) {
-    showError('Changed elsewhere while you edited: ' + clash.join(', ') + '. Reopen the bead.');
+    showError(SAVE_CLASH_PREFIX + clash.join(', ') + '. Reopen the bead.');
     return;
   }
   const set = {};
@@ -1278,7 +1580,8 @@ function changeDep(op, issueId, dependsOn, type, repo = '', fail = {}) {
 
 async function addDependency() {
   const target = byId('d-dep-id').value.trim();
-  if (target && await changeDep('add', state.open, target, byId('d-dep-type').value, '', {field: 'd-dep-id'})) {
+  if (target && await changeDep('add', state.open, target, byId('d-dep-type').value, '',
+    {field: 'd-dep-id', explain: text => familyError(text, 'dependency', target)})) {
     byId('d-dep-id').value = '';
   }
 }
@@ -1375,6 +1678,7 @@ for (const [field, id] of Object.entries(MARKDOWN_INPUTS)) {
   });
 }
 for (const id of ['d-title', 'd-comment']) byId(id).addEventListener('input', growEditors);
+byId('d-title').addEventListener('input', clearFieldError);
 byId('d-title').addEventListener('keydown', event => {
   if (event.key === 'Enter') event.preventDefault();
 });
@@ -1398,25 +1702,44 @@ byId('backdrop').addEventListener('click', closePanels);
 byId('d-save').addEventListener('click', saveDetail);
 byId('d-comment-add').addEventListener('click', addComment);
 byId('d-dep-add').addEventListener('click', addDependency);
-// Chrome leaves a tall text box under the sticky bars when its caret already shows, so Tab brings the box out.
-byId('d-body').addEventListener('keyup', event => {
+// Chrome can leave a tall text box under the sticky bars or past the window bottom when its caret already shows.
+byId('create').addEventListener('keyup', event => {
+  // The scroll margins in the CSS keep clear of the bars.
+  if (event.key === 'Tab') event.target.scrollIntoView?.({block: 'nearest'});
+});
+// Scrolls a control of an opened item out from under the sticky bars.
+function keepClear(target) {
+  sizeBars();
   // A hidden error bar measures 0. The 4px is the focus ring.
   const bottom = Math.max(...[document.querySelector('#detail .panel-head'), byId('d-error')].map(bar => bar.getBoundingClientRect().bottom));
-  if (event.key === 'Tab' && event.target.getBoundingClientRect().top < bottom + 4) {
-    event.target.scrollIntoView({block: 'nearest'});
+  let rect = target.getBoundingClientRect();
+  if (rect.top < bottom + 4 || rect.bottom > window.innerHeight - 4) {
+    target.scrollIntoView?.({block: 'nearest'});
+    rect = target.getBoundingClientRect();
   }
+  // The save bar floats over the middle only, so a control beside it stays put. A tall box stops at the top bars.
+  const save = document.querySelector('#detail .save-bar');
+  const bar = save.getBoundingClientRect();
+  if (!save.hidden && rect.left - 4 < bar.right && rect.right + 4 > bar.left) {
+    const covered = Math.min(rect.bottom + 4 - bar.top, rect.top - 4 - bottom);
+    if (covered > 0) window.scrollBy(0, covered);
+  }
+}
+byId('d-body').addEventListener('keyup', event => {
+  if (event.key === 'Tab') keepClear(event.target.closest('.attachment-error') || event.target);
 });
 byId('d-parent-set').addEventListener('click', setParent);
 byId('d-child-add').addEventListener('click', addChild);
 // Enter in an id field runs that field's action.
 for (const [id, action] of [['d-parent-id', setParent], ['d-child-id', addChild], ['d-dep-id', addDependency]]) {
+  byId(id).addEventListener('input', clearFieldError);
   byId(id).addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     action();
   });
 }
-for (const id of ['d-error-dismiss', 'c-error-dismiss']) byId(id).addEventListener('click', dismissError);
+for (const id of ['error-dismiss', 'd-error-dismiss', 'c-error-dismiss']) byId(id).addEventListener('click', dismissError);
 byId('d-close').addEventListener('click', closeBead);
 byId('d-human').addEventListener('change', saveHuman);
 // The note is fixed on screen and does not follow a scroll, so it would drift off its icon over other fields.
@@ -1437,8 +1760,9 @@ function openCreate() {
   const open = state.repos.filter(repo => repoWritable(repo.name));
   select.replaceChildren(new Option('Choose a repo', ''), ...open.map(repo => new Option(repo.name, repo.name)));
   select.value = state.repo;
-  for (const id of ['c-title', 'c-labels', 'c-parent', 'c-description', 'c-acceptance']) byId(id).value = '';
-  byId('c-title').removeAttribute('aria-invalid');
+  for (const id of ['c-title', 'c-labels', 'c-assignee', 'c-parent', 'c-deps', 'c-description', 'c-acceptance']) byId(id).value = '';
+  resetCreateFiles();
+  for (const id of ['c-title', 'c-repo', 'c-deps', 'c-parent']) byId(id).removeAttribute('aria-invalid');
   byId('c-type').value = 'task';
   byId('c-priority').value = '2';
   byId('create').hidden = false;
@@ -1449,7 +1773,7 @@ function openCreate() {
 
 // Sends the new bead to the server. The panel stays open on error so the text is not lost.
 async function submitCreate() {
-  if (!state.writable) return;
+  if (!state.writable || createFiles.busy) return;
   const title = byId('c-title').value.trim();
   if (!title) {
     byId('c-title').setAttribute('aria-invalid', 'true');
@@ -1457,30 +1781,61 @@ async function submitCreate() {
     return;
   }
   if (!byId('c-repo').value) {
-    showError('Pick a repo for the new bead.');
+    byId('c-repo').setAttribute('aria-invalid', 'true');
+    showError('Pick a repo for the new bead.', 'c-repo');
     return;
   }
   const spec = {title, description: byId('c-description').value, acceptance_criteria: byId('c-acceptance').value,
     design: '', notes: '', priority: Number(byId('c-priority').value), issue_type: byId('c-type').value,
-    labels: splitLabels(byId('c-labels').value), assignee: '', parent: byId('c-parent').value.trim(), ephemeral: false,
-    deps: [], external_ref: ''};
+    labels: splitLabels(byId('c-labels').value), assignee: byId('c-assignee').value.trim(), parent: byId('c-parent').value.trim(), ephemeral: false,
+    deps: splitLabels(byId('c-deps').value), external_ref: ''};
+  const run = createFiles;
+  const repo = byId('c-repo').value;
+  showError('');
+  lockCreate(run, true);
+  let made;
   try {
-    await post(repoPath(byId('c-repo').value, 'create'), {owner: '', issues: [spec]});
-    byId('c-title').removeAttribute('aria-invalid');
+    [made] = await post(repoPath(repo, 'create'), {owner: '', issues: [spec]});
+  } catch (error) {
+    lockCreate(run, false);
+    if (createFiles === run) showCreateError(error, spec);
+    else showBoardError('The new item was not created. ' + plainReason(error));
+    return;
+  }
+  const failed = await sendCreateFiles(run, repo, made.id);
+  lockCreate(run, false);
+  if (createFiles !== run) {
+    // The user closed the panel during the upload, so no item opens over what they do now.
+    if (failed.length) showBoardError(made.id + ': ' + failedLine(failed.length));
+  } else if (failed.length) {
+    openWithFailedFiles(made, repo, failed);
+  } else {
     showError('');
     byId('create').hidden = true;
     syncOpenPanel();
-  } catch (error) {
-    showError(error.message);
-    return;
+    focusBoardAction();
   }
   await poll();
+}
+
+// The server names only the unknown id. It checks the parent before the dependencies.
+function showCreateError(error, spec) {
+  const missing = /^no issue found matching "(.+)"$/.exec(error.message)?.[1];
+  const field = !missing ? '' : spec.parent === missing ? 'c-parent'
+    : spec.deps.some(dep => dep.split(':').pop().trim() === missing) ? 'c-deps' : '';
+  if (!field) {
+    showError(plainReason(error), 'c-submit');
+    return;
+  }
+  byId(field).setAttribute('aria-invalid', 'true');
+  showError((field === 'c-deps' ? 'Dependencies: ' : 'Parent id: ') + missing + ' does not exist.', field);
 }
 
 byId('new').addEventListener('click', openCreate);
 byId('c-cancel').addEventListener('click', closePanels);
 byId('c-submit').addEventListener('click', submitCreate);
-byId('c-title').addEventListener('input', () => byId('c-title').removeAttribute('aria-invalid'));
+for (const id of ['c-title', 'c-deps', 'c-parent']) byId(id).addEventListener('input', clearFieldError);
+byId('c-repo').addEventListener('change', clearFieldError);
 
 let streamBackoff = 2000;
 function connectStream() {

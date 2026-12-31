@@ -28,7 +28,7 @@ class DbTest(TempHomeCase):
         with self.db.read() as conn:
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], schema.SCHEMA_VERSION)
             settings = dict(conn.execute("SELECT key, value FROM settings").fetchall())
-        self.assertEqual(settings, {"board": "0", "writable": "0", "board_actor": "board", "default_mode": "tracker"})
+        self.assertEqual(settings, {"board": "1", "writable": "0", "board_actor": "board", "default_mode": "tracker"})
 
     def test_wal_is_on(self):
         with self.db.read() as conn:

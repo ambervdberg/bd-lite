@@ -6,7 +6,7 @@ from unittest import mock
 
 from helpers import DbCase, ServerCase
 
-from bd_lite.server import board_upgrade, paths, schema, writes
+from bd_lite.server import board_upgrade, paths, reads, schema, writes
 from bd_lite.server.api import Api
 
 
@@ -51,6 +51,34 @@ class BlockedTreeDeleteApiTest(DbCase):
         response = Api(self.db).handle(method, f"/api/r/repo/{action}", query or {}, {"X-BD-Lite": "1"},
                                        json.dumps(body).encode() if body is not None else b"")
         return response.status, json.loads(response.body)
+
+    def test_closed_search_parameters_and_bad_integer(self):
+        bead = self.create(title="Needle", priority=0, issue_type="bug", labels=["area:UI"])
+        self.db.write(lambda c: writes.close(c, "gx", "Claude", [bead], force=True))
+        query = {"q": ["needle"], "label": ["ui"], "type": ["bug"], "priority": ["0"], "limit": ["1"]}
+        status, found = self.request("GET", "closed-search", query=query)
+        self.assertEqual((status, found["total"], [i["id"] for i in found["items"]]), (200, 1, [bead]))
+        for name in ("priority", "limit"):
+            self.assertEqual(self.request("GET", "closed-search", query={name: ["bad"]}),
+                             self.request("GET", "list", query={"limit": ["bad"]}) if name == "limit"
+                             else (400, {"error": "invalid number for priority: bad", "exit": 1, "stderr": [], "json": None}))
+
+    def test_search_keeps_comment_and_close_reason_matches_without_total(self):
+        commented = self.create()
+        reason = self.create()
+        self.db.write(lambda c: writes.comment(c, "gx", "Claude", commented, "unique needle"))
+        for bead in (commented, reason):
+            self.db.write(lambda c: writes.close(c, "gx", "Claude", [bead],
+                                                 reason="unique needle" if bead == reason else "Done", force=True))
+        with self.db.read() as conn:
+            expected = reads.search(conn, "gx", "unique needle")
+        status, found = self.request("GET", "search", query={"q": ["unique needle"]})
+        self.assertEqual((status, found), (200, expected))
+        self.assertIsInstance(found, list)
+        self.assertCountEqual([i["id"] for i in found], [commented, reason])
+        self.assertTrue(all("dependencies" not in i and "total" not in i for i in found))
+        self.assertEqual(self.request("GET", "closed-search", query={"q": ["unique needle"]}),
+                         (200, {"items": [], "total": 0}))
 
     def test_blocked_filters_and_dep_tree_routes(self):
         target = self.create()

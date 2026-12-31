@@ -165,6 +165,13 @@ def _read_search(conn, prefix, q):
     return reads.search(conn, prefix, _one(q, "q"), statuses=tuple(_many(q, "status")), limit=_int(q, "limit", 50))
 
 
+def _read_closed_search(conn, prefix, q):
+    return reads.closed_search(conn, prefix, _one(q, "q"), label=_one(q, "label"),
+                               issue_type=_one(q, "type"),
+                               priority=_int(q, "priority", 0) if _one(q, "priority") else None,
+                               limit=_int(q, "limit", 20))
+
+
 def _read_human(conn, prefix, q):
     return reads.human_list(conn, prefix)
 
@@ -190,7 +197,7 @@ REPO_READS: dict[str, Callable[[sqlite3.Connection, str, dict], object]] = {
     "list": _read_list, "ready": _read_ready, "show": _read_show, "deps": _read_deps, "comments": _read_comments,
     "children": _read_children, "search": _read_search, "human": _read_human, "stats": _read_stats,
     "memories": _read_memories, "events": _read_events, "query": _read_query, "stale": _read_stale,
-    "rules": _read_rules,
+    "rules": _read_rules, "closed-search": _read_closed_search,
 }
 
 

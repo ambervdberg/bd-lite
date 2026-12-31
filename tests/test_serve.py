@@ -12,6 +12,7 @@ from helpers import DbCase
 
 class AcceptQueueTest(DbCase):
     def test_main_applies_startup_before_serving(self):
+        self.db.write(lambda c: writes.set_board_on(c, False))
         self.db.write(lambda c: writes.set_board_startup(c, True))
 
         def make(db, *args):

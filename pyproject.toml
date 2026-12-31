@@ -1,6 +1,6 @@
 [project]
 name = "bd-lite"
-version = "1.6.0"
+version = "1.7.0"
 description = "A fast bd-compatible tracker on one SQLite DB"
 readme = "README.md"
 authors = [{ name = "bd-lite contributors" }]
@@ -27,7 +27,7 @@ license-files = ["LICENSE"]
 [project.urls]
 Homepage = "https://github.com/ambervdberg/bd-lite"
 Documentation = "https://ambervdberg.github.io/bd-lite/"
-Changelog = "https://github.com/ambervdberg/bd-lite/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/ambervdberg/bd-lite/releases"
 Issues = "https://github.com/ambervdberg/bd-lite/issues"
 
 [project.optional-dependencies]

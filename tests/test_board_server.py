@@ -38,7 +38,6 @@ class BoardRouteTest(unittest.TestCase):
         return self.api.handle("POST", path, {}, WRITE_HEADERS, json.dumps(body).encode("utf-8"))
 
     def test_board_is_html_with_frame_ancestors(self):
-        self.db.write(lambda conn: writes.set_board_on(conn, True))
         origins = "http://127.0.0.1:8765 https://pc.tail1.ts.net:8443"
         with mock.patch.dict(os.environ, {"BD_LITE_FRAME_ANCESTORS": origins}):
             answer = self.get("/board")
@@ -67,7 +66,7 @@ class BoardRouteTest(unittest.TestCase):
     def test_settings_report_writable_actor_and_seq(self):
         self.db.write(lambda conn: writes.set_setting(conn, "update_check", "1"))
         self.assertEqual(json.loads(self.get("/api/settings").body),
-                         {"board": False, "board_startup": False, "writable": False, "board_actor": "board", "beads_repos": [],
+                         {"board": True, "board_startup": False, "writable": False, "board_actor": "board", "beads_repos": [],
                           "new_version": None, "version": VERSION, "update_check": True, "seq": 0})
 
         self.db.write(lambda conn: writes.set_writable(conn, True))

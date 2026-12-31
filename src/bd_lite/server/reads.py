@@ -329,6 +329,32 @@ def search(conn: sqlite3.Connection, prefix: str, query: str, *, statuses: tuple
             for row in conn.execute(sql, params).fetchall()]
 
 
+def closed_search(conn: sqlite3.Connection, prefix: str, query: str, *, label: str = "",
+                  issue_type: str = "", priority: int | None = None, limit: int = 20) -> dict:
+    where, params = ["i.prefix = ?", "i.status = 'closed'", "i.ephemeral = 0"], [prefix]
+    if issue_type:
+        where.append("i.issue_type = ?")
+        params.append(issue_type)
+    if priority is not None:
+        where.append("i.priority = ?")
+        params.append(priority)
+    rows = conn.execute(f"SELECT i.* FROM {issue_json.ISSUES} i WHERE {' AND '.join(where)} "
+                        "ORDER BY i.closed_at DESC, i.id", params).fetchall()
+    # Python lower matches the page for labels and text with non ASCII capitals.
+    wanted, wanted_label = query.strip().lower(), label.strip().lower()
+    labels = defaultdict(list)
+    if wanted_label:
+        for issue_id, name in conn.execute(
+                "SELECT l.issue_id, l.label FROM labels l JOIN issues i ON i.id = l.issue_id "
+                "WHERE i.prefix = ? AND i.status = 'closed' AND i.ephemeral = 0", (prefix,)):
+            labels[issue_id].append(name.lower())
+    matched = [row for row in rows
+               if wanted in (row["id"] + " " + row["title"] + " " + row["description"]).lower()
+               and (not wanted_label or any(wanted_label in name for name in labels[row["id"]]))]
+    return {"items": [issue_json.list_item(conn, row) for row in (matched[:limit] if limit else matched)],
+            "total": len(matched)}
+
+
 def human_list(conn: sqlite3.Connection, prefix: str) -> list[dict] | None:
     rows = conn.execute(f"SELECT i.* FROM {issue_json.ISSUES} i WHERE i.prefix = ? AND i.status != 'closed' AND EXISTS "
                         f"(SELECT 1 FROM labels l WHERE l.issue_id = i.id AND l.label = 'human'){_ORDER}", (prefix,)).fetchall()

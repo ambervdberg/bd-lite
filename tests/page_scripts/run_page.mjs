@@ -116,7 +116,8 @@ window.fetch = (url, options = {}) => {
   const text = 'raw' in route ? route.raw : JSON.stringify(route.body ?? {});
   // The body is built in the page's realm, so its arrays pass the page's own checks.
   const body = () => Promise.resolve(window.JSON.parse(text));
-  return Promise.resolve({ok: status < 400, status, json: body, text: () => Promise.resolve(text)});
+  const answer = {ok: status < 400, status, json: body, text: () => Promise.resolve(text)};
+  return route.wait ? new Promise(done => window.setTimeout(() => done(answer), route.wait)) : Promise.resolve(answer);
 };
 
 // Runs page code in the page's global scope, where its top-level let and const live.

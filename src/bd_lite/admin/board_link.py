@@ -1,5 +1,6 @@
 """`bd-lite board`: show board state, serve it, or stop it."""
 
+import argparse
 import os
 import sys
 import webbrowser
@@ -21,7 +22,6 @@ def add_parser(subparsers) -> None:
     actions = parser.add_subparsers(dest="board_action")
     start = actions.add_parser("start", help="serve the board and print its address")
     _add_link_flags(start)
-    start.add_argument("--open", action="store_true", help="open the board in a browser")
     actions.add_parser("stop", help="turn the board off")
     startup = actions.add_parser("startup", help="serve the board when your computer starts or keep it off")
     startup.add_argument("state", choices=("on", "off"))
@@ -32,6 +32,7 @@ def _add_link_flags(parser) -> None:
     which.add_argument("--repo", help="the repo to show (default: the repo of this folder)")
     which.add_argument("--all", action="store_true", help="show all repos")
     parser.add_argument("--base", help="the server address the browser uses (default: server_url in config.json)")
+    parser.add_argument("--open", action="store_true", default=argparse.SUPPRESS, help="open the board in a browser")
 
 
 def board_url(base: str, token: str, repo_name: str | None) -> str:
@@ -88,7 +89,7 @@ def run(args) -> int:
                 return 0
         url = board_url(args.base or config.server_url, config.token, chosen_repo(args, Path.cwd().resolve()))
         console.out(url + "\n")
-        if args.board_action == "start" and args.open and has_desktop():
+        if getattr(args, "open", False) and has_desktop():
             webbrowser.open(url)
         return 0
     except Unreachable as error:

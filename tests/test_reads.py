@@ -111,6 +111,43 @@ class ReadsTest(DbCase):
     def found(self, text, **kwargs):
         return self.ids(self.read(lambda c: reads.search(c, "gx", text, **kwargs)))
 
+    def test_closed_search_text_scope_and_unicode(self):
+        titled = self.create(title="ÉCOLE", labels=["ÉQUIPE:ui"])
+        described = self.create(title="Other", description="ÉCOLE", deps=[self.first])
+        commented = self.create(title="Comment only")
+        self.comment(commented, "école")
+        for bead in (titled, described, commented, self.signal):
+            self.close(bead, "école")
+        self.db.write(lambda c: c.execute("UPDATE issues SET closed_at = '2000-01-01T00:00:00Z' WHERE status = 'closed'"))
+        self.db.write(lambda c: (writes.add_repo(c, "other", "ot"),
+                                writes.create(c, "ot", "Claude", "", {"title": "ÉCOLE", "status": "closed"})))
+        found = self.read(lambda c: reads.closed_search(c, "gx", " École "))
+        self.assertEqual(found["total"], 2)
+        self.assertEqual(self.ids(found["items"]), sorted([titled, described]))
+        dependent = next(item for item in found["items"] if item["id"] == described)
+        self.assertEqual(dependent["dependencies"][0]["depends_on_id"], self.first)
+        self.assertEqual(self.ids(self.read(lambda c: reads.closed_search(c, "gx", described))["items"]), [described])
+        self.assertEqual(self.ids(self.read(lambda c: reads.closed_search(c, "gx", "école", label=" équipe "))["items"]), [titled])
+        self.assertEqual(self.read(lambda c: reads.closed_search(c, "gx", "école", issue_type="signal"))["total"], 0)
+
+    def test_closed_search_counts_orders_and_filters_before_cut(self):
+        beads = []
+        for index in range(25):
+            bead = self.create(title="Needle", priority=0 if index < 3 else 2,
+                               issue_type="bug" if index < 3 else "task", labels=["Team:UI"] if index < 3 else [])
+            self.close(bead, "Done")
+            self.db.write(lambda c: c.execute("UPDATE issues SET closed_at = ? WHERE id = ?",
+                                             (f"2000-01-{index + 1:02d}T00:00:00Z", bead)))
+            beads.append(bead)
+        found = self.read(lambda c: reads.closed_search(c, "gx", "needle"))
+        self.assertEqual(found["total"], 25)
+        self.assertEqual(self.ids(found["items"]), list(reversed(beads))[:20])
+        for flags in ({"label": " UI "}, {"issue_type": "bug"}, {"priority": 0},
+                      {"label": "ui", "issue_type": "bug", "priority": 0}):
+            with self.subTest(flags=flags):
+                found = self.read(lambda c: reads.closed_search(c, "gx", "needle", **flags))
+                self.assertEqual((self.ids(found["items"]), found["total"]), (list(reversed(beads[:3])), 3))
+
     def comment(self, issue_id, text):
         self.db.write(lambda c: writes.comment(c, "gx", "Claude", issue_id, text))
 

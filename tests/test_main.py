@@ -18,10 +18,17 @@ from bd_lite.proc import NO_WINDOW
 from bd_lite.server import writes
 
 
+TITLE_RULE = "When you name an item to the user, write its title, never only its id."
+
+
+def prime_guide(rule=TITLE_RULE):
+    return PRIME_FILE.read_text(encoding="utf-8").replace("{item_rule}", rule)
+
+
 class PrimeUpdateCheckTest(TempHomeCase):
-    def prime(self, api):
-        ctx = commands.Context(api, "repo", self.tmp, self.tmp)
-        return commands.run(argv.parse(["prime"]), ctx)
+    def prime(self, api, repo="repo", *flags):
+        ctx = commands.Context(api, repo, self.tmp, self.tmp)
+        return commands.run(argv.parse(["prime", *flags]), ctx)
 
     def test_prime_starts_with_new_version_notice(self):
         api = mock.Mock()
@@ -29,19 +36,89 @@ class PrimeUpdateCheckTest(TempHomeCase):
         result = self.prime(api)
         self.assertEqual((result.stderr, result.code), ("", 0))
         self.assertEqual(result.stdout, "bd-lite 1.1.0 is out. Ask the user if you should run `bd-lite upgrade`.\n\n"
-                         + PRIME_FILE.read_text(encoding="utf-8"))
+                         + prime_guide())
         self.assertEqual(api.get.call_args_list, [mock.call("/api/r/repo/memories"), mock.call("/api/settings")])
 
     def test_prime_without_new_version_and_with_settings_errors(self):
-        for result in ({"new_version": None}, {}, commands.Unreachable("http://localhost:1"),
+        for result in ({"new_version": None, "board": False}, {"new_version": None}, {},
+                       commands.Unreachable("http://localhost:1"),
                        commands.ApiError(500, "down", 1, [], None)):
             with self.subTest(result=result):
                 api = mock.Mock()
                 api.get.side_effect = [[], result]
-                self.assertEqual(self.prime(api), commands.Outcome(PRIME_FILE.read_text(encoding="utf-8")))
+                self.assertEqual(self.prime(api), commands.Outcome(prime_guide()))
+                self.assertEqual(api.get.call_args_list, [mock.call("/api/r/repo/memories"), mock.call("/api/settings")])
+
+    def test_prime_board_rule_uses_server_url_and_encoded_repo(self):
+        for repo, encoded in (("repo", "repo"), ("my repo (a)+#", "my%20repo%20%28a%29%2B%23")):
+            for base, clean in (("http://127.0.0.1:8790/", "http://127.0.0.1:8790"),
+                                ("https://test-user-info:secret@example.test:8790/tracker/?token=private#hidden",
+                                 "https://example.test:8790/tracker"),
+                                ("http://test-user-info:secret@[::1]:8790/", "http://[::1]:8790")):
+                for flags in ((), ("--hook-json",)):
+                    with self.subTest(repo=repo, base=base, flags=flags):
+                        api = mock.Mock(base_url=base, token="private")
+                        api.get.side_effect = [[], {"board": True}]
+                        result = self.prime(api, repo, *flags)
+                        rule = (
+                            "When you name an item to the user, write its title as a link to the board, never only its id: "
+                            f"`[<title>]({clean}/board?repo={encoded}#bead=<id>)`. "
+                            "If other rules in this session name another link, use that one."
+                        )
+                        output = (json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+                                  if flags else result.stdout)
+                        self.assertEqual(output, prime_guide(rule))
+                        self.assertEqual((result.stderr, result.code), ("", 0))
+                        for secret in ("test-user-info", "secret", "private", "hidden"):
+                            self.assertNotIn(secret, result.stdout + result.stderr)
+                        self.assertEqual(api.get.call_args_list,
+                                         [mock.call(f"/api/r/{encoded}/memories"), mock.call("/api/settings")])
+
+    def test_prime_unreachable_prints_title_rule_without_credentials(self):
+        url = "https://test-user-info:secret@example.test:8790/tracker/?token=private#hidden"
+        for flags in ((), ("--hook-json",)):
+            with self.subTest(flags=flags):
+                api = mock.Mock(base_url=url, token="private")
+                api.get.side_effect = commands.Unreachable(url)
+                result = self.prime(api, "repo", *flags)
+                output = (json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+                          if flags else result.stdout)
+                self.assertEqual(output, prime_guide())
+                self.assertEqual((result.stderr, result.code),
+                                 ("bd-lite server not reachable at https://example.test:8790/tracker\n", 0))
+                for secret in ("test-user-info", "secret", "private", "hidden"):
+                    self.assertNotIn(secret, result.stdout + result.stderr)
+                api.get.assert_called_once_with("/api/r/repo/memories")
+
+    def test_prime_local_rules_replace_the_item_rule(self):
+        settings.config_home().mkdir(parents=True)
+        (settings.config_home() / "prime-local.md").write_text("## Rules\n\n- Use local rules.\n", encoding="utf-8")
+        for board in (False, True):
+            with self.subTest(board=board):
+                api = mock.Mock(base_url="http://127.0.0.1:8790")
+                api.get.side_effect = [[], {"board": board}]
+                result = self.prime(api)
+                self.assertIn("## Rules\n\n- Use local rules.\n\n## Find work", result.stdout)
+                self.assertNotIn("When you name an item", result.stdout)
+                self.assertNotIn("{item_rule}", result.stdout)
+                self.assertEqual((result.stderr, result.code), ("", 0))
+
+    def test_prime_memory_budget_counts_the_board_rule(self):
+        api = mock.Mock(base_url="http://127.0.0.1:8790")
+        api.get.side_effect = [[{"key": str(n), "value": "x" * 80} for n in range(200)], {"board": True}]
+        with mock.patch.dict(os.environ, {"BD_PRIME_MAX_MEMORIES": ""}):
+            result = self.prime(api)
+        self.assertIn("title as a link to the board", result.stdout)
+        self.assertLessEqual(len(result.stdout), commands.PRIME_MAX_CHARS)
+        self.assertRegex(result.stdout, r"- \d+ more: run `bd memories` to see all\.\n$")
 
 
 class MainTest(ClientCase):
+    def setUp(self):
+        super().setUp()
+        # The prime tests here expect the rule without a board link. PrimeUpdateCheckTest covers the link.
+        self.db.write(lambda c: writes.set_board_on(c, False))
+
     def test_search_all_includes_closed_issues(self):
         opened = self.create(title="Update open")
         closed = self.create(title="Update done")
@@ -345,7 +422,7 @@ class MainTest(ClientCase):
         notes = "Use the local tools.\nKeep changes small.\n"
         (settings.config_home() / "prime-local.md").write_text(notes, encoding="utf-8-sig")
         self.db.write(lambda c: writes.remember(c, "gx", "always say hi"))
-        guide = PRIME_FILE.read_text(encoding="utf-8")
+        guide = prime_guide()
         local = "\n## Local notes\n\n" + notes
         self.assertEqual(self.bd("prime"),
                          (guide + local + "\n## Saved memories\n\n- **always-say-hi**: always say hi\n", "", 0))
@@ -370,7 +447,7 @@ class MainTest(ClientCase):
     def test_prime_replaces_a_section_in_place(self):
         local = "## Memories\n\nUse the local memory process.\n\n### Details\n\nKeep this detail.\n"
         (settings.config_home() / "prime-local.md").write_text(local, encoding="utf-8")
-        guide = PRIME_FILE.read_text(encoding="utf-8")
+        guide = prime_guide()
         original = "## Memories" + guide.split("## Memories", 1)[1].split("## Unsupported commands", 1)[0]
         out, err, code = self.bd("prime", "--no-memories")
         self.assertEqual((out, err, code), (guide.replace(original, local + "\n"), "", 0))
@@ -378,14 +455,14 @@ class MainTest(ClientCase):
         self.assertNotIn("## Local notes", out)
 
     def test_prime_has_no_signals_section_and_shows_a_local_one(self):
-        guide = PRIME_FILE.read_text(encoding="utf-8")
+        guide = prime_guide()
         self.assertNotIn("Signals", guide)
         local = "## Signals\n\nUse the local signal process.\n"
         (settings.config_home() / "prime-local.md").write_text(local, encoding="utf-8")
         self.assertEqual(self.bd("prime", "--no-memories"), (guide + "\n## Local notes\n\n" + local, "", 0))
 
     def test_prime_appends_unknown_sections_and_heading_free_notes(self):
-        guide = PRIME_FILE.read_text(encoding="utf-8")
+        guide = prime_guide()
         for local in ("Plain notes with no final newline", "\nPlain notes.\n\n### Details\nMore notes.\n",
                       "## Machine tools\n\nUse local tools.\n\n### Details\nKeep this detail.\n"):
             with self.subTest(local=local):
@@ -398,7 +475,7 @@ class MainTest(ClientCase):
                  "## Machine tools\n\nUse local tools.\n\n## Rules\n\nLocal rules.\n\n"
                  "## Memories\n\nSecond local memory rule.\n\n## More notes\n\nLast note.\n")
         (settings.config_home() / "prime-local.md").write_text(local, encoding="utf-8")
-        guide = PRIME_FILE.read_text(encoding="utf-8")
+        guide = prime_guide()
         expected = re.sub(r"## Rules\n.*?(?=## Find work)", "## Rules\n\nLocal rules.\n\n", guide, flags=re.S)
         expected = re.sub(r"## Memories\n.*?(?=## Unsupported commands)",
                           "## Memories\n\nFirst local memory rule.\n\n## Memories\n\nSecond local memory rule.\n\n",
@@ -411,7 +488,7 @@ class MainTest(ClientCase):
         (settings.config_home() / "prime-local.md").write_text(notes, encoding="utf-8")
         with mock.patch.object(commands.Api, "get", side_effect=commands.Unreachable(self.url)):
             out, err, code = self.bd("prime")
-        self.assertEqual(out, PRIME_FILE.read_text(encoding="utf-8") + "\n## Local notes\n\n" + notes)
+        self.assertEqual(out, prime_guide() + "\n## Local notes\n\n" + notes)
         self.assertEqual((err, code), (f"bd-lite server not reachable at {self.url}\n", 0))
 
     def test_prime_no_memories_leaves_them_out(self):
@@ -422,8 +499,8 @@ class MainTest(ClientCase):
         self.assertNotIn("always say hi", out)
 
     def test_prime_covers_each_topic(self):
-        guide = PRIME_FILE.read_text(encoding="utf-8")
-        self.assertLessEqual(len(guide), 4_400)
+        guide = prime_guide()
+        self.assertLessEqual(len(guide), 4_800)
         self.assertEqual(re.findall(r"^## (.+)$", guide, re.M),
                          ["Rules", "Find work", "Claim", "Create", "Update and close", "Deps", "Comments",
                           "Attachments", "The human queue", "Memories", "Unsupported commands"])

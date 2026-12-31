@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from .. import VERSION, agents_md
 from . import console, settings, text
@@ -440,6 +440,12 @@ def _memory_section(items: list[dict], room: int) -> str:
     return head + "".join(kept) + (tail.format(left) if left else "")
 
 
+def _prime_server_url(url: str) -> str:
+    parts = urlsplit(url)
+    return parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1], path=parts.path.rstrip("/"),
+                          query="", fragment="").geturl()
+
+
 def _prime_text(call: Call, ctx: Context) -> Outcome:
     guide = PRIME_FILE.read_text(encoding="utf-8")
     try:
@@ -465,6 +471,7 @@ def _prime_text(call: Call, ctx: Context) -> Outcome:
             guide = "\n\n".join(section.rstrip() for section in sections) + "\n"
         if unmatched:
             guide += "\n## Local notes\n\n" + "\n\n".join(unmatched) + "\n"
+    item_rule = "When you name an item to the user, write its title, never only its id."
     try:
         items = ctx.api.get(ctx.path("memories"))
     except ApiError as error:
@@ -472,13 +479,22 @@ def _prime_text(call: Call, ctx: Context) -> Outcome:
             return Outcome()  # a repo bd-lite does not track gets no guide, like bd outside a workspace
         raise
     except Unreachable as error:
-        return Outcome(guide, f"bd-lite server not reachable at {error.url}\n")
+        return Outcome(guide.replace("{item_rule}", item_rule),
+                       f"bd-lite server not reachable at {_prime_server_url(error.url)}\n")
     try:
-        newest = ctx.api.get("/api/settings")["new_version"]
+        server_settings = ctx.api.get("/api/settings")
+        if isinstance(server_settings, dict) and server_settings.get("board") is True:
+            item_rule = (
+                "When you name an item to the user, write its title as a link to the board, never only its id: "
+                f"`[<title>]({_prime_server_url(ctx.api.base_url)}/board?repo={quote(ctx.repo, safe='')}#bead=<id>)`. "
+                "If other rules in this session name another link, use that one."
+            )
+        newest = server_settings["new_version"]
         if newest:
             guide = f"bd-lite {newest} is out. Ask the user if you should run `bd-lite upgrade`.\n\n" + guide
     except (ApiError, Unreachable, KeyError, TypeError):
         pass  # the version line is a hint, so prime never fails on it
+    guide = guide.replace("{item_rule}", item_rule)
     cap = os.environ.get("BD_PRIME_MAX_MEMORIES", "")
     if cap.isdigit():
         items = items[:int(cap)]

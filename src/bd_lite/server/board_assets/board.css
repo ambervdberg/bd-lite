@@ -44,17 +44,24 @@ button[aria-busy="true"]{cursor:progress}
 [id^="count-"],[id^="nav-"]{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 .note{margin:var(--space-3) var(--space-5) 0;padding:var(--space-3) var(--space-4);border:1px solid color-mix(in oklab,currentColor 25%,transparent);border-radius:var(--radius-m);font-size:var(--text-s);font-weight:var(--weight-strong);overflow-wrap:anywhere}
 .empty-state{background:var(--surface-sunk);border:1px dashed var(--line-strong);color:var(--muted);display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+#search-failed{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+.rail.has-matches{background:var(--accent);border-color:var(--accent);color:var(--fx-paper)}
+.rail.has-matches:hover:not(:disabled){background:var(--accent);filter:brightness(.92)}
+.board:has(.col.folded .rail.has-matches){scroll-padding-inline:calc(var(--space-5) + var(--space-6) + var(--space-2) + var(--space-4))}
+/* Lanes scroll sideways on a narrow window. A folded lane with matches stays in view at its own side. */
+@media(min-width:721px){.col.folded:has(.rail.has-matches){position:sticky;z-index:var(--z-raised);border-radius:0;background:var(--bg)}.col.folded[data-status="deferred"]{left:0;box-shadow:0 0 0 var(--space-1) var(--bg),calc(var(--space-5) * -1) 0 var(--bg)}.col.folded[data-status="closed"]{right:0;box-shadow:0 0 0 var(--space-1) var(--bg),var(--space-5) 0 var(--bg)}}
+.rail-unit:empty{display:none}
 body.no-match .cards:empty::before{display:none}
 .warn{background:var(--warn-soft);color:var(--warn-text)}
 .danger{background:var(--danger-soft);color:var(--danger)}
 #colnav{display:none}
-.board{flex:1;min-height:0;display:flex;overflow-x:auto;gap:var(--space-4);padding:var(--space-5)}
+.board{scroll-padding-inline:var(--space-5);flex:1;min-height:0;display:flex;overflow-x:auto;gap:var(--space-4);padding:var(--space-5)}
 .col{display:flex;flex-direction:column;gap:var(--space-3);flex:1 1 0;min-width:220px;min-height:0;background:var(--surface-sunk);border-radius:var(--radius-m);padding:0 var(--space-3) var(--space-3)}
 .col h2{display:flex;align-items:center;gap:var(--space-2);flex:none;min-height:calc(var(--space-6) + var(--space-1));margin:0 calc(var(--space-3) * -1);padding:var(--space-2) var(--space-4);border-radius:var(--radius-m) var(--radius-m) 0 0;background:var(--band-fill);color:var(--fx-paper);font-size:var(--text-lead);font-weight:var(--weight-bold);line-height:1.3;white-space:nowrap}
 .col h2>span{flex:none;margin-left:auto;font-weight:var(--weight-strong)}
 .col h2>.lane-name{flex:0 1 auto;min-width:0;margin-left:0;overflow:hidden;text-overflow:ellipsis;font-weight:inherit}
 .col h2:has(>.lane-name){gap:var(--space-1)}
-.col h2>.lane-name~.fold{margin-left:calc(var(--space-1) * -1)}
+.col h2>.lane-name~.fold{margin-inline:0 calc(var(--space-1) * -1)}
 .col.folded{flex:none;min-width:0;width:calc(var(--space-6) + var(--space-2));padding:0;background:transparent}
 .col.folded h2,.col.folded .cards{display:none}
 .col .rail{display:none}
@@ -111,7 +118,11 @@ body.no-match .cards:empty::before{display:none}
 .id-link{font:var(--text-xs)/1.4 var(--font-num)}
 .panel h2:focus{outline:none}
 /* Errors stay beside the field while a long panel scrolls. */
-#d-error,#c-error{position:sticky;top:calc(var(--space-4) * -1);z-index:var(--z-raised);margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+#error,#d-error,#c-error{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+#error .msg,#d-error .msg,#c-error .msg{min-width:0}
+/* The sticky box masks scrolled content and its pseudo element draws the rounded note. */
+#d-error,#c-error{position:sticky;top:calc(var(--space-4) * -1);z-index:var(--z-raised);margin:var(--space-3) 0;padding:calc(var(--space-3) + 1px) calc(var(--space-4) + 1px);border:0;border-radius:0;background:var(--surface)}
+#d-error::before,#c-error::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border:1px solid color-mix(in oklab,currentColor 25%,transparent);border-radius:var(--radius-m);background:var(--danger-soft)}
 .panel .note:not(#d-error,#c-error){margin-inline:0}
 .dismiss{flex:none;min-height:var(--control-h);min-width:var(--control-h);padding:0 var(--space-2);background:transparent;color:inherit}
 .dismiss:hover:enabled{background:color-mix(in oklab,currentColor 12%,transparent)}
@@ -129,7 +140,12 @@ body.no-match .cards:empty::before{display:none}
 .sub{color:var(--muted);font-size:var(--text-s);margin:var(--space-1) 0}
 .actions{display:flex;gap:var(--space-2);margin-top:var(--space-3)}
 /* Keeping create actions visible avoids scrolling back to submit. */
-#create .save-bar{position:sticky;bottom:0;z-index:var(--z-raised);margin:var(--space-3) calc(var(--space-5) * -1) 0;padding:var(--space-3) var(--space-5);background:var(--surface-raised);border-top:1px solid var(--line)}
+#create .save-bar{position:sticky;bottom:0;z-index:var(--z-raised);margin:var(--space-3) calc(var(--space-5) * -1) 0;padding:var(--space-3) var(--space-5);background:var(--surface-raised);border-top:1px solid var(--line);display:flex;align-items:center;gap:var(--space-3)}
+#create .panel-head{position:sticky;top:calc(var(--space-4) * -1);z-index:var(--z-sticky)}
+#c-files-note{min-width:0;color:var(--muted);font-size:var(--text-s)}
+#create #c-error{top:calc(var(--space-6) + var(--space-3));background:var(--surface-raised)}
+/* Scrolled content also shows in the strip under the header and as rings beside the line. */
+#create #c-error::after{content:"";position:absolute;inset:calc(var(--space-3) * -1) calc(var(--space-1) * -1) 0;z-index:-2;pointer-events:none;background:var(--surface-raised)}
 ul.plain{list-style:none;margin:0;padding:0}
 ul.plain li:not(.link-row){display:flex;gap:var(--space-2);align-items:center;justify-content:space-between;padding:var(--space-3) 0;border-bottom:1px solid var(--line)}
 ul.plain li:not(.link-row)>span{min-width:0;overflow-wrap:anywhere}
@@ -196,13 +212,15 @@ button.small{font-size:var(--text-xs)}
 }
 @media(max-width:720px){.bar .version-link{grid-area:1/2;justify-self:start;width:22px;min-width:0;height:22px;padding:0;align-self:center;border-color:transparent}.version-link .out,.version-link .v{display:none}.version-link .dot{width:10px;height:10px}}
 @media(max-width:720px),(pointer:coarse){.bar .version-link::after{content:"";position:absolute;inset:50% auto auto 50%;width:40px;height:44px;transform:translate(-50%,-50%)}}
+/* 6px below is the room up to a link row's remove button, the rest of the 44px goes up. */
+@media(max-width:720px),(pointer:coarse){.add-link,.md-head .edit{position:relative}.add-link::after,.md-head .edit::after{content:"";position:absolute;inset:auto auto -6px 50%;width:max(100%,44px);height:44px;transform:translateX(-50%)}}
 @media(max-width:720px),(pointer:coarse){.card .meta{padding-right:calc(var(--space-6) + var(--space-1) - var(--space-4))}.handle{top:0;right:0;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center}.dismiss,#c-cancel{min-width:44px;min-height:44px}}
 @media(pointer:coarse){button,select,input,textarea{min-height:44px}}
 @media (prefers-reduced-motion: reduce){:root{--motion:0ms}}
 
-body:has(#detail:not([hidden]))>:not(#detail){display:none}
+body:has(#detail:not([hidden]))>:not(#detail,#viewer){display:none}
 body:has(#detail:not([hidden])){height:auto;display:block;background:var(--surface)}
-html:has(#detail:not([hidden])){height:auto;scroll-padding-top:calc(var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-2))}
+html:has(#detail:not([hidden])){height:auto;scroll-padding-top:calc(var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-1));scroll-padding-bottom:var(--space-1)}
 #detail{position:static;inset:auto;width:auto;min-height:100vh;display:flex;flex-direction:column;overflow:visible;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--surface)}
 
 #detail .panel-head{position:sticky;top:0;z-index:var(--z-sticky);display:block;flex:none;margin:0;padding:0;border-radius:0}
@@ -214,11 +232,13 @@ html:has(#detail:not([hidden])){height:auto;scroll-padding-top:calc(var(--detail
 #d-body{flex:1;width:100%;max-width:1280px;margin:0 auto;padding:var(--space-5) var(--space-5) var(--space-6);overflow:visible;container-type:normal}
 #detail #d-error{top:var(--detail-head-height,0px)}
 /* The sticky bars' own buttons take the padding back, or focusing one would scroll the page. */
-#detail :is(.panel-head,#d-error) *{scroll-margin-top:calc((var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-2)) * -1)}
+#detail :is(.panel-head,#d-error) *{scroll-margin-top:calc((var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-1)) * -1)}
 
 #d-title{display:block;width:calc(100% + var(--space-4));margin:0 calc(var(--space-2) * -1);padding:var(--space-1) var(--space-2);min-height:0;resize:none;overflow:hidden;border:1px solid transparent;background:transparent;font-size:var(--text-l);font-weight:var(--weight-bold);line-height:1.3;overflow-wrap:break-word}
 #d-title:hover{border-color:var(--line-strong)}
 #d-title:focus{border-color:var(--fx-500);background:var(--surface-raised)}
+#d-title[aria-invalid="true"]{border-color:var(--danger)}
+@media(max-width:720px),(pointer:coarse){#d-title{min-height:44px;padding-block:calc((44px - 1.3em) / 2 - 1px)}}
 
 #detail label{display:block;margin:0 0 6px;font-size:var(--text-s);font-weight:var(--weight-strong);color:var(--muted)}
 #detail h3{margin:0;font-size:var(--text-s);font-weight:var(--weight-strong);color:var(--muted)}
@@ -300,20 +320,36 @@ html:has(#detail:not([hidden])){height:auto;scroll-padding-top:calc(var(--detail
 #detail .md pre code{white-space:pre-wrap;overflow-wrap:break-word}
 
 #d-attachments-count{margin-left:var(--space-1);color:var(--muted);font-family:var(--font-num);font-weight:normal;font-variant-numeric:tabular-nums}
-#d-attachments{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:var(--space-3);margin-bottom:var(--space-3)}
+#c-files-block{scroll-margin-bottom:calc(var(--space-6) * 2)}
+#d-attachments-block{scroll-margin-top:calc(var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-3))}
+.attachment-grid:empty{display:none}
+.file-hint{margin:var(--space-2) 0 0;color:var(--muted);font-size:var(--text-s)}
+@media(pointer:coarse){.mouse-hint{display:none}}
+#create :is(input,select,textarea,button){scroll-margin-block:calc(var(--space-6) * 4) calc(var(--space-6) * 2)}
+#create :is(.panel-head,#c-error,.save-bar) *{scroll-margin-block:0}
+#d-attachments,.attachment-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:var(--space-3);margin-bottom:var(--space-3)}
 #d-attachments-empty{color:var(--muted);margin:0 0 var(--space-3)}
 .attachment-entry{position:relative;min-width:0}
+#create[data-busy] .attachment-entry{opacity:.55}
+#create[data-busy] .attachment-entry button{opacity:1}
 .attachment-tile{display:flex;flex-direction:column;justify-content:flex-start;width:100%;height:100%;min-width:0;padding:var(--space-2);background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-m)}
+div.attachment-tile{align-items:center;font-weight:var(--weight-strong);text-align:center;gap:var(--space-2)}
 .attachment-delete{position:absolute;top:0;right:0;width:32px;min-height:32px;padding:0;border:1px solid var(--line)}
 .attachment-delete:hover{background:var(--danger-soft);color:var(--danger)}
+/* The ring sits inside the button, since a picture under it can be any colour. */
+.attachment-delete:focus-visible{outline-offset:-4px}
 .attachment-tile img,.attachment-icon{width:100%;height:calc(var(--space-6) * 2);object-fit:contain;border-radius:var(--radius-s);background:var(--surface-sunk)}
-.attachment-icon{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:var(--text-l)}
-.attachment-name{max-width:100%;overflow-wrap:anywhere;font-size:var(--text-s)}
+.attachment-icon{display:flex;align-items:flex-end;box-sizing:border-box;padding-block-end:var(--space-2);justify-content:center;color:var(--muted);font-size:var(--text-l)}
+.attachment-name{max-width:100%;padding-inline:var(--space-1);overflow-wrap:anywhere;color:var(--ink);font-size:var(--text-s);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .attachment-pending,.attachment-error{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-s);overflow-wrap:anywhere;color:var(--muted)}
-.attachment-error{color:var(--danger);background:var(--danger-soft)}
+.attachment-error{color:var(--danger);background:var(--danger-soft);flex-wrap:wrap}
+#detail .attachment-error{scroll-margin-block:var(--space-1)}
+.attachment-error .attachment-status{flex:1 1 200px}
 .attachment-status{min-width:0}
 .attachment-error button{flex:none}
-#d-attachment-drop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:var(--space-4);border:2px dashed var(--drop);background:color-mix(in oklab,var(--surface) 75%,transparent);backdrop-filter:blur(2px);color:var(--drop);font-size:var(--text-head);font-weight:var(--weight-strong);pointer-events:none}
+.attachment-error .row-actions{display:flex;flex:none;flex-wrap:wrap;gap:var(--space-2)}
+.row-actions button[aria-disabled]{opacity:.55;cursor:not-allowed}
+#d-attachment-drop,#c-drop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:var(--space-4);border:2px dashed var(--drop);background:color-mix(in oklab,var(--surface) 75%,transparent);backdrop-filter:blur(2px);color:var(--drop);font-size:var(--text-head);font-weight:var(--weight-strong);text-align:center;pointer-events:none}
 #viewer{position:fixed;inset:0;z-index:var(--z-popover);display:flex;align-items:center;justify-content:center;padding:var(--space-4);background:var(--backdrop)}
 .viewer-panel{display:flex;flex-direction:column;width:min(960px,100%);max-height:calc(100dvh - var(--space-4) * 2);min-width:0;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-m);box-shadow:var(--shadow);overflow:hidden}
 .attachment-confirming .viewer-panel{width:min(480px,100%)}

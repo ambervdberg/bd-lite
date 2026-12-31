@@ -194,6 +194,38 @@ class BoardCommandTest(TempHomeCase):
         self.api.get.assert_called_with("/api/settings")
         self.api.post.assert_not_called()
 
+    def test_board_open_prints_and_opens_the_same_address(self):
+        self.api.get.return_value = {"board": True, "board_startup": True}
+        with mock.patch.object(board_link, "has_desktop", return_value=True), \
+                mock.patch.object(board_link.repo, "find_root", return_value=None):
+            for flags, address in (
+                ((), "http://127.0.0.1:8799/board/login?token=tk"),
+                (("--repo", "demo"), "http://127.0.0.1:8799/board/login?token=tk&repo=demo"),
+                (("--all",), "http://127.0.0.1:8799/board/login?token=tk&repo="),
+                (("--base", "https://box.example"), "https://box.example/board/login?token=tk"),
+            ):
+                with self.subTest(flags=flags), mock.patch.object(board_link.webbrowser, "open") as opened:
+                    self.assertEqual(self.run_cli("--open", *flags), self.run_cli(*flags))
+                    opened.assert_called_once_with(address)
+        self.api.post.assert_not_called()
+
+    def test_board_open_when_off_or_headless_only_prints(self):
+        for on, desktop in ((False, True), (True, False)):
+            self.api.get.return_value = {"board": on}
+            with self.subTest(on=on, desktop=desktop), \
+                    mock.patch.object(board_link, "has_desktop", return_value=desktop), \
+                    mock.patch.object(board_link.webbrowser, "open") as opened:
+                self.assertEqual(self.run_cli("--open", "--repo", "demo"), self.run_cli("--repo", "demo"))
+                opened.assert_not_called()
+        self.api.post.assert_not_called()
+
+    def test_open_before_start_survives_subparser_defaults(self):
+        with mock.patch.object(board_link, "has_desktop", return_value=True), \
+                mock.patch.object(board_link.webbrowser, "open") as opened:
+            url = "http://127.0.0.1:8799/board/login?token=tk&repo=demo"
+            self.assertEqual(self.run_cli("--open", "start", "--repo", "demo"), (url + "\n", 0))
+            opened.assert_called_once_with(url)
+
     def test_unreachable_and_api_errors(self):
         for error, expected, code in (
             (board_link.Unreachable("http://127.0.0.1:8799"),

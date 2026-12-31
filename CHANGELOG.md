@@ -4,6 +4,31 @@ All notable changes to this project are recorded here, following Keep a Changelo
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-31
+
+### Added
+
+- The New bead panel lets you attach files, set an assignee and add dependencies before creating an item.
+- You can paste an image to attach it, on an opened item and in the New bead panel. You can also drop files on the New bead panel.
+- `bd-lite board --open` opens the board in a browser when the board is on and a desktop is available.
+
+### Changed
+
+- New installs now show the board by default. Existing installs keep their board settings.
+- Board search now unfolds lanes that have matches. It also finds items closed more than seven days ago.
+- `bd prime` tells agents to name items by title and link those titles when the board is on.
+
+### Fixed
+
+- Discard shows the current saved values, even if the item changed while you were editing.
+- When a title or repo is missing, the board marks that field. The error goes away once you fix it.
+- You can dismiss board errors without losing keyboard focus, and focus returns when you close the New bead panel.
+- Keyboard focus stays visible near the panel bars and window edges, including when the save bar hides.
+- The title, edit and add link controls are easier to tap, and they no longer overlap nearby links.
+- Attachment names are easier to read, and file type icons stay clear of remove buttons.
+- Lane counts have more space next to their fold buttons.
+- If you add an unknown dependency id on an opened item, the board now says `No bead found with id <id>.` It also marks the link field it refused.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

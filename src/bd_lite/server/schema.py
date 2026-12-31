@@ -39,7 +39,7 @@ CREATE INDEX IF NOT EXISTS labels_label ON labels(label);
 CREATE INDEX IF NOT EXISTS deps_target ON deps(depends_on_id);
 CREATE INDEX IF NOT EXISTS comments_issue ON comments(issue_id);
 CREATE INDEX IF NOT EXISTS events_prefix_seq ON events(prefix, seq);
-INSERT OR IGNORE INTO settings(key, value) VALUES ('board', '0'), ('writable', '0'), ('board_actor', 'board'), ('default_mode', 'tracker');
+INSERT OR IGNORE INTO settings(key, value) VALUES ('board', '1'), ('writable', '0'), ('board_actor', 'board'), ('default_mode', 'tracker');
 """
 
 

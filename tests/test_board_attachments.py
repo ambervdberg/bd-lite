@@ -315,7 +315,9 @@ class BoardAttachmentsTest(PageScriptCase):
                     .map(el => el.textContent), document.body.classList.contains('readonly'),
                     $('d-attachments-count').textContent];
                 """, data)
-                self.assertEqual(result, [2, ["one.png: File refused", "two.png: File refused"], False, "0"])
+                reason = "It is not a valid PNG file." if status == 415 else "File refused."
+                self.assertEqual(result, [2, [name + " was not added. " + reason
+                                             for name in ("one.png", "two.png")], False, "0"])
 
     def test_multiple_uploads_wait_for_each_answer_and_show_pending_rows(self):
         result = run_page(page(), OPEN + PICK + r"""

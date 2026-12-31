@@ -37,6 +37,7 @@ def routes(issues: list | None = None, writable: bool = True, seq: int = 7) -> d
         "/api/settings": {"body": {"writable": writable, "board_actor": "board", "seq": seq}},
         "/api/r/demo/list": {"body": ISSUES if issues is None else issues},
         "/api/r/demo/ready": {"body": []},
+        "/api/r/demo/closed-search": {"body": {"items": [], "total": 0}},
         "/api/changes": {"body": {"seq": seq, "issues": []}},
     }
 
@@ -296,6 +297,7 @@ class BoardLoadTest(PageScriptCase):
           const look = () => ({hidden: $('no-match').hidden, body: document.body.classList.contains('no-match'),
                               cards: document.querySelectorAll('.card').length});
           type($('f-text'), 'zzz');
+          await clock.tick(250);
           const empty = look();
           type($('f-text'), 'work');
           return {empty, matching: look()};
@@ -317,6 +319,7 @@ class BoardLoadTest(PageScriptCase):
           type($('f-label'), 'missing');
           type($('f-type'), 'bug');
           type($('f-priority'), '0');
+          await clock.tick(250);
           const shown = !$('no-match').hidden;
           click($('clear-filters'));
           return {before, shown, values: ['f-text', 'f-label', 'f-type', 'f-priority'].map(id => $(id).value),
@@ -975,19 +978,33 @@ class BoardDetailTest(PageScriptCase):
 
     def test_save_bar_is_hidden_until_a_field_changes_and_hidden_again_after_a_save(self):
         result = run_page(page(), OPEN + r"""
-          const opened = $('d-save').closest('.save-bar').hidden;
+          const save = $('d-save');
+          const bar = save.closest('.save-bar');
+          const opened = bar.hidden;
           type($('d-title'), 'New title');
-          const typed = $('d-save').closest('.save-bar').hidden;
+          const typed = bar.hidden;
           type($('d-title'), 'Open task');
-          const typedBack = $('d-save').closest('.save-bar').hidden;
+          const typedBack = [bar.hidden, document.activeElement.id];
           $('d-priority').value = '1';
           $('d-priority').dispatchEvent(new window.Event('change', {bubbles: true}));
-          const picked = $('d-save').closest('.save-bar').hidden;
-          click($('d-save'));
+          const picked = bar.hidden;
+          save.focus();
+          routes['/api/r/demo/update'] = {status: 400, body: {error: 'disk full'}};
+          click(save);
           await settle();
-          return {opened, typed, typedBack, picked, saved: $('d-save').closest('.save-bar').hidden};
+          const refused = [bar.hidden, document.activeElement.id, $('d-error').textContent];
+          const heading = $('d-heading');
+          const focus = heading.focus.bind(heading);
+          let focusOptions;
+          heading.focus = options => { focusOptions = options; focus(options); };
+          routes['/api/r/demo/update'] = {body: {}};
+          click(save);
+          await settle();
+          return {opened, typed, typedBack, picked, refused, saved: [bar.hidden, document.activeElement.id, focusOptions]};
         """, detail_routes())
-        self.assertEqual(result, {"opened": True, "typed": False, "typedBack": True, "picked": False, "saved": True})
+        self.assertEqual(result, {"opened": True, "typed": False, "typedBack": [True, "d-title"], "picked": False,
+                                  "refused": [False, "d-save", "disk full"],
+                                  "saved": [True, "d-heading", {"preventScroll": True}]})
 
     def test_discard_restores_every_field_closes_editors_and_hides_the_save_bar(self):
         result = run_page(page(), OPEN + r"""
@@ -1163,10 +1180,13 @@ class BoardDetailTest(PageScriptCase):
           const kept = $('d-description').value;
           click($('d-save'));
           await settle();
-          return {kept, posts: posts(), error: $('error').textContent};
+          const error = $('d-error').hidden ? null : $('d-error').textContent;
+          click($('d-cancel-edit'));
+          return {kept, posts: posts(), error, discarded: $('d-error').hidden, shown: $('d-description').value};
         """, detail_routes(), {"seq": 8, "issues": [theirs]})
         self.assertEqual(result, {"kept": "Mine", "posts": [],
-                                  "error": "Changed elsewhere while you edited: description. Reopen the bead."})
+                                  "error": "Changed elsewhere while you edited: description. Reopen the bead.",
+                                  "discarded": True, "shown": theirs["description"]})
 
     def test_detail_note_follows_the_read_only_state(self):
         result = run_page(page(), r"""
@@ -1327,7 +1347,7 @@ class BoardCreateTest(PageScriptCase):
           await settle();
           return {opened, closed: $('create').hidden,
                   posts: requests.filter(r => r.method === 'POST').map(r => ({url: r.url, body: r.body}))};
-        """, write_routes())
+        """, write_routes(**{"/api/r/demo/create": {"body": [issue("dm-new", "Brand new")]}}))
         self.assertEqual(result["opened"], {"hidden": False, "repo": "", "priority": "2"})
         self.assertTrue(result["closed"])
         self.assertEqual(result["posts"], [{"url": "/api/r/demo/create", "body": {
@@ -1343,11 +1363,34 @@ class BoardCreateTest(PageScriptCase):
           type($('c-title'), 'Brand new');
           click($('c-submit'));
           await settle();
-          return {options, posts: requests.filter(r => r.method === 'POST').length, error: $('error').textContent,
-                  open: !$('create').hidden};
+          const error = $('error').textContent;
+          const failed = {invalid: $('c-repo').getAttribute('aria-invalid'), focus: document.activeElement.id};
+          $('c-error-dismiss').focus();
+          click($('c-error-dismiss'));
+          const dismissed = {hidden: $('c-error').hidden, focus: document.activeElement.id,
+                             invalid: $('c-repo').getAttribute('aria-invalid')};
+          $('c-repo').value = 'demo';
+          $('c-repo').dispatchEvent(new window.Event('change', {bubbles: true}));
+          return {options, posts: requests.filter(r => r.method === 'POST').length, error,
+                  open: !$('create').hidden, failed, dismissed, changed: $('c-repo').hasAttribute('aria-invalid')};
         """, write_routes())
         self.assertEqual(result, {"options": ["Choose a repo", "demo"], "posts": 0,
-                                  "error": "Pick a repo for the new bead.", "open": True})
+                                  "error": "Pick a repo for the new bead.", "open": True,
+                                  "failed": {"invalid": "true", "focus": "c-repo"},
+                                  "dismissed": {"hidden": True, "focus": "c-repo", "invalid": "true"},
+                                  "changed": False})
+
+    def test_reopening_create_clears_the_invalid_repo(self):
+        result = run_page(page(), r"""
+          click($('new'));
+          type($('c-title'), 'Small part');
+          click($('c-submit'));
+          const failed = $('c-repo').getAttribute('aria-invalid');
+          click($('c-cancel'));
+          click($('new'));
+          return [failed, $('c-repo').hasAttribute('aria-invalid')];
+        """, write_routes())
+        self.assertEqual(result, ["true", False])
 
     def test_create_on_one_repo_preselects_it(self):
         result = run_page(page(), r"""
@@ -1440,7 +1483,43 @@ class BoardCreateTest(PageScriptCase):
           await settle();
           return {shown: !$('c-error').hidden, text: $('c-error').textContent, page: !$('error').hidden};
         """, refused)
-        self.assertEqual(result, {"shown": True, "text": 'no issue found matching "dm-zz"', "page": False})
+        self.assertEqual(result, {"shown": True, "text": 'Parent id: dm-zz does not exist.', "page": False})
+
+    def test_correcting_a_create_field_clears_its_error_without_moving_focus(self):
+        refused = write_routes(**{"/api/r/demo/create": {
+            "status": 404, "body": {"error": 'no issue found matching "dm-zz"'}}})
+        for field, text in (
+            ("c-title", "A bead needs a title."),
+            ("c-repo", "Pick a repo for the new bead."),
+            ("c-deps", "Dependencies: dm-zz does not exist."),
+            ("c-parent", "Parent id: dm-zz does not exist."),
+        ):
+            with self.subTest(field=field):
+                result = run_page(page(), r"""
+                  click($('new'));
+                  const field = $(data);
+                  if (data !== 'c-title') type($('c-title'), 'Small part');
+                  if (data !== 'c-repo') $('c-repo').value = 'demo';
+                  if (data === 'c-deps' || data === 'c-parent') type(field, 'dm-zz');
+                  click($('c-submit'));
+                  await settle();
+                  const error = $('c-error');
+                  const status = () => [error.hidden ? null : error.textContent, field.hasAttribute('aria-invalid')];
+                  const failed = status();
+                  type($('c-assignee'), 'Claude');
+                  const other = status();
+                  field.focus();
+                  field.value = data === 'c-repo' ? 'demo' : data === 'c-title' ? 'Small part' : 'dm-a1';
+                  if (data !== 'c-repo') field.setSelectionRange(1, 2);
+                  field.dispatchEvent(new window.Event(data === 'c-repo' ? 'change' : 'input', {bubbles: true}));
+                  return {failed, other, fixed: status(), focus: document.activeElement.id,
+                          caret: [field.selectionStart, field.selectionEnd]};
+                """, refused, field)
+                self.assertEqual(result["failed"], [text, True])
+                self.assertEqual(result["other"], [text, True])
+                self.assertEqual(result["fixed"], [None, False])
+                self.assertEqual(result["focus"], field)
+                self.assertEqual(result["caret"], [None, None] if field == "c-repo" else [1, 2])
 
 
 def brief(bead_id: str, title: str, dep_type: str, issue_type: str = "task") -> dict:
@@ -1659,6 +1738,34 @@ const escape = () => document.dispatchEvent(new window.KeyboardEvent('keydown', 
 
 
 class BoardErrorBarTest(PageScriptCase):
+    def test_board_error_dismiss_focus_and_message_exclude_button_text(self):
+        for writable, field, focus in ((True, "", "new"), (False, "", "f-text"),
+                                       (True, "f-label", "f-label")):
+            with self.subTest(writable=writable, field=field):
+                result = run_page(page(), r"""
+                  page('setWritable(' + data[0] + ')');
+                  page('showError("disk full", ' + JSON.stringify(data[1]) + ')');
+                  const button = $('error-dismiss');
+                  const label = button?.getAttribute('aria-label');
+                  if (!button) return {label};
+                  button.textContent = 'Dismiss error';
+                  page('syncError()');
+                  const text = page('state.errorText');
+                  const message = $('error').querySelector('.msg').textContent;
+                  click(button);
+                  return {label, text, message, hidden:$('error').hidden, focus:document.activeElement.id};
+                """, write_routes(), [writable, field])
+                self.assertEqual(result, {"label": "Dismiss error", "text": "disk full", "message": "disk full",
+                                          "hidden": True, "focus": focus})
+
+    def test_closing_panels_without_create_open_does_not_steal_focus(self):
+        result = run_page(page(), r"""
+          $('f-label').focus();
+          page('closePanels()');
+          return document.activeElement.id;
+        """, write_routes())
+        self.assertEqual(result, "f-label")
+
     def test_a_failed_action_error_goes_when_another_bead_opens(self):
         result = run_page(page(), FAIL_PARENT + r"""
           const failed = visible();
@@ -1706,6 +1813,83 @@ class BoardErrorBarTest(PageScriptCase):
         """, detail_routes(**REFUSE_DEP))
         self.assertEqual(result, ["Dismiss error", NO_ERROR, "d-parent-id", "dm-f6"])
 
+    def test_dismissing_a_detail_error_without_a_field_focuses_the_heading(self):
+        result = run_page(page(), OPEN + r"""
+          routes['/api/repos'] = {status: 500, body: {error: 'disk full'}};
+          await page('initOnce()');
+          const shown = !$('d-error').hidden;
+          $('d-error-dismiss').focus();
+          click($('d-error-dismiss'));
+          return [shown, $('d-error').hidden, document.activeElement.id];
+        """, detail_routes())
+        self.assertEqual(result, [True, True, "d-heading"])
+
+    def test_empty_detail_title_marks_and_focuses_the_field_until_input(self):
+        result = run_page(page(), OPEN + r"""
+          const title = $('d-title');
+          type(title, '   ');
+          click($('d-save'));
+          const failed = {text: $('d-error').querySelector('.msg').textContent,
+                          invalid: title.getAttribute('aria-invalid'), focus: document.activeElement.id};
+          title.value = 'Fixed';
+          title.setSelectionRange(1, 2);
+          title.dispatchEvent(new window.Event('input', {bubbles: true}));
+          const fixed = [$('d-error').hidden, title.hasAttribute('aria-invalid'), document.activeElement.id,
+                         title.selectionStart, title.selectionEnd];
+          type(title, '   ');
+          click($('d-save'));
+          $('d-error-dismiss').focus();
+          click($('d-error-dismiss'));
+          const dismissed = {hidden: $('d-error').hidden, focus: document.activeElement.id,
+                             invalid: title.getAttribute('aria-invalid')};
+          type(title, 'Fixed');
+          return {failed, fixed, dismissed, changed: title.hasAttribute('aria-invalid'), posts: posts()};
+        """, detail_routes())
+        self.assertEqual(result, {"failed": {"text": "A bead needs a title.", "invalid": "true", "focus": "d-title"},
+                                  "fixed": [True, False, "d-title", 1, 2],
+                                  "dismissed": {"hidden": True, "focus": "d-title", "invalid": "true"},
+                                  "changed": False, "posts": []})
+
+    def test_discard_and_another_opened_item_clear_the_invalid_title(self):
+        other_errors = [
+            ["disk full", ""],
+            ["The item was created, but 1 file was not added.", ""],
+            ["Cannot set this parent. It would make a loop.", "d-parent-id"],
+            ["bd refused the bead", ""],
+        ]
+        result = run_page(page(), OPEN + r"""
+          const discard = $('d-cancel-edit');
+          const error = $('d-error');
+          const line = () => error.hidden ? null : error.textContent;
+          type($('d-title'), '');
+          click($('d-save'));
+          const failed = $('d-title').getAttribute('aria-invalid');
+          discard.focus();
+          click(discard);
+          const discarded = {title: $('d-title').value, invalid: $('d-title').hasAttribute('aria-invalid'),
+                             error: line(), focus: document.activeElement.id};
+          const preserved = data.map(args => {
+            type($('d-title'), '');
+            click($('d-save'));
+            page('showError(...' + JSON.stringify(args) + ')');
+            type($('d-title'), 'Fixed');
+            const edited = line();
+            click(discard);
+            return [edited, line()];
+          });
+          type($('d-title'), '');
+          click($('d-save'));
+          const failedAgain = $('d-title').getAttribute('aria-invalid');
+          click(card('dm-b2'));
+          await settle();
+          return {failed, discarded, preserved, failedAgain,
+                  opened: {id: $('d-id').textContent, invalid: $('d-title').hasAttribute('aria-invalid')}};
+        """, detail_routes(), other_errors)
+        self.assertEqual(result, {"failed": "true", "discarded": {"title": "Open task", "invalid": False,
+                                                                  "error": None, "focus": "d-heading"},
+                                  "preserved": [[text, text] for text, _ in other_errors],
+                                  "failedAgain": "true", "opened": {"id": "dm-b2", "invalid": False}})
+
     def test_a_failed_action_focuses_the_field_that_failed(self):
         result = run_page(page(), OPEN + r"""
           const focused = async (field, button) => {
@@ -1722,15 +1906,28 @@ class BoardErrorBarTest(PageScriptCase):
         """, detail_routes(**REFUSE_DEP))
         self.assertEqual(result, ["d-parent-id", "d-child-id", "d-dep-id"])
 
-    def test_the_create_panel_error_has_a_dismiss_too(self):
+    def test_dismissing_a_create_error_focuses_the_failed_field(self):
         result = run_page(page(), r"""
           click($('new'));
           click($('c-submit'));
           const shown = !$('c-error').hidden;
+          $('c-error-dismiss').focus();
           click($('c-error-dismiss'));
-          return [shown, $('c-error').hidden];
+          return [shown, $('c-error').hidden, document.activeElement.id];
         """, write_routes())
-        self.assertEqual(result, [True, True])
+        self.assertEqual(result, [True, True, "c-title"])
+
+    def test_dismissing_a_create_error_without_a_field_focuses_the_heading(self):
+        result = run_page(page(), r"""
+          click($('new'));
+          routes['/api/repos'] = {status: 500, body: {error: 'disk full'}};
+          await page('initOnce()');
+          const shown = !$('c-error').hidden;
+          $('c-error-dismiss').focus();
+          click($('c-error-dismiss'));
+          return [shown, $('c-error').hidden, document.activeElement.id];
+        """, write_routes())
+        self.assertEqual(result, [True, True, "c-heading"])
 
 
 class BoardFamilyErrorWordsTest(PageScriptCase):
@@ -1754,6 +1951,7 @@ class BoardFamilyErrorWordsTest(PageScriptCase):
         error = 'no issue found matching "nope-123"'
         self.assertEqual(self.refused(error, "d-parent-id", "d-parent-set"), "No bead found with id nope-123.")
         self.assertEqual(self.refused(error, "d-child-id", "d-child-add"), "No bead found with id nope-123.")
+        self.assertEqual(self.refused(error, "d-dep-id", "d-dep-add", "typed-id"), "No bead found with id typed-id.")
 
     def test_a_second_parent_names_the_child(self):
         error = "dm-f6 already has parent dm-p1: remove it first"
@@ -1764,8 +1962,144 @@ class BoardFamilyErrorWordsTest(PageScriptCase):
         self.assertEqual(self.refused("disk full", "d-parent-id", "d-parent-set"), "disk full")
 
     def test_a_dependency_error_keeps_the_server_text(self):
-        error = "adding dependency would create a cycle"
-        self.assertEqual(self.refused(error, "d-dep-id", "d-dep-add"), error)
+        for error in ("adding dependency would create a cycle", "an issue cannot depend on itself"):
+            self.assertEqual(self.refused(error, "d-dep-id", "d-dep-add"), error)
+
+
+class BoardLinkFieldErrorTest(PageScriptCase):
+    FIELDS = (("d-dep-id", "d-dep-add"), ("d-parent-id", "d-parent-set"), ("d-child-id", "d-child-add"))
+    ATTEMPT = r"""
+      const [id, button] = data;
+      const field = $(id);
+      click(document.querySelector('[aria-controls="' + field.closest('.add-form').id + '"]'));
+      type(field, 'nope-123');
+      click($(button));
+      await settle();
+      const status = () => [field.getAttribute('aria-invalid'), !$('d-error').hidden];
+    """
+
+    def test_id_refusals_mark_and_focus_each_field(self):
+        errors = ('no issue found matching "nope-123"', "adding dependency would create a cycle",
+                  "an issue cannot depend on itself", "nope-123 already has parent dm-p1")
+        for field, button in self.FIELDS:
+            for error in errors:
+                with self.subTest(field=field, error=error):
+                    refused = {"/api/r/demo/dep": {"status": 400, "body": {"error": error}}}
+                    result = run_page(page(), OPEN + self.ATTEMPT + r"""
+                      return [field.getAttribute('aria-invalid'), document.activeElement.id];
+                    """, detail_routes(**refused), [field, button])
+                    marked = error != errors[-1] or field == "d-child-id"
+                    self.assertEqual(result, ["true" if marked else None, field])
+
+    def test_enter_on_a_refused_id_scrolls_the_field_into_view(self):
+        for field, _ in self.FIELDS:
+            with self.subTest(field=field):
+                result = run_page(page(), OPEN + r"""
+                  const field = $(data);
+                  click(document.querySelector('[aria-controls="' + field.closest('.add-form').id + '"]'));
+                  const scrolls = [];
+                  field.scrollIntoView = options => scrolls.push(options.block);
+                  type(field, 'nope-123');
+                  field.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+                  await settle();
+                  return scrolls;
+                """, detail_routes(**REFUSE_DEP), field)
+                self.assertEqual(result, ["nearest"])
+
+    def test_a_retry_with_an_unrelated_error_or_failed_connection_drops_the_mark(self):
+        for field, button in self.FIELDS:
+            for connection in (False, True):
+                with self.subTest(field=field, connection=connection):
+                    result = run_page(page(), OPEN + self.ATTEMPT + r"""
+                      const failed = status();
+                      routes['/api/r/demo/dep'] = {status: 500, body: {error: 'disk full'}};
+                      if (data[2]) {
+                        const real = window.fetch;
+                        window.fetch = (url, options) => url.endsWith('/dep')
+                          ? Promise.reject(new Error('Failed to fetch')) : real(url, options);
+                      }
+                      click($(button));
+                      await settle();
+                      return [failed, status(), $('d-error').querySelector('.msg').textContent];
+                    """, detail_routes(**REFUSE_DEP), [field, button, connection])
+                    self.assertEqual(result, [["true", True], [None, True],
+                                              "Failed to fetch" if connection else "disk full"])
+
+    def test_typing_clears_only_its_own_error_and_preserves_focus_and_caret(self):
+        for field, button in self.FIELDS:
+            with self.subTest(field=field):
+                result = run_page(page(), OPEN + self.ATTEMPT + r"""
+                  const text = $('d-error').querySelector('.msg').textContent;
+                  type($('d-title'), 'Changed title');
+                  const other = [status(), $('d-error').querySelector('.msg').textContent === text];
+                  field.focus();
+                  field.value = 'Fixed';
+                  field.setSelectionRange(1, 2);
+                  field.dispatchEvent(new window.Event('input', {bubbles: true}));
+                  return [other, status(), document.activeElement.id, field.selectionStart, field.selectionEnd];
+                """, detail_routes(**REFUSE_DEP), [field, button])
+                self.assertEqual(result, [[["true", True], True], [None, False], field, 1, 2])
+
+    def test_typing_in_the_first_field_does_not_hide_a_replacement_error(self):
+        result = run_page(page(), OPEN + self.ATTEMPT + r"""
+          type($('d-child-id'), 'other-id');
+          click($('d-child-add'));
+          await settle();
+          const text = $('d-error').querySelector('.msg').textContent;
+          type(field, 'Fixed');
+          return [status(), $('d-error').querySelector('.msg').textContent === text,
+                  $('d-child-id').getAttribute('aria-invalid')];
+        """, detail_routes(**REFUSE_DEP), ["d-dep-id", "d-dep-add"])
+        self.assertEqual(result, [[None, True], True, "true"])
+
+    def test_an_accepted_retry_or_reopening_clears_the_mark(self):
+        for field, button in self.FIELDS:
+            for action in ("retry", "dm-b2", "dm-a1"):
+                with self.subTest(field=field, action=action):
+                    result = run_page(page(), OPEN + self.ATTEMPT + r"""
+                      const failed = status();
+                      if (data[2] === 'retry') {
+                        routes['/api/r/demo/dep'] = {body: {}};
+                        click($(button));
+                      } else {
+                        click(card(data[2]));
+                      }
+                      await settle();
+                      return [failed, status(), field.value];
+                    """, detail_routes(**REFUSE_DEP), [field, button, action])
+                    self.assertEqual(result, [["true", True], [None, False], ""])
+
+    def test_discard_keeps_the_link_error_and_mark(self):
+        for field, button in self.FIELDS:
+            with self.subTest(field=field):
+                result = run_page(page(), OPEN + self.ATTEMPT + r"""
+                  const text = $('d-error').querySelector('.msg').textContent;
+                  type($('d-title'), 'Changed title');
+                  click($('d-cancel-edit'));
+                  return [status(), $('d-error').querySelector('.msg').textContent === text, field.value];
+                """, detail_routes(**REFUSE_DEP), [field, button])
+                self.assertEqual(result, [["true", True], True, "nope-123"])
+
+    def test_a_late_refusal_does_not_mark_a_changed_or_reopened_field(self):
+        for field, button in self.FIELDS:
+            for action in ("type", "dm-b2", "dm-a1"):
+                with self.subTest(field=field, action=action):
+                    result = run_page(page(), OPEN + BoardStaleAnswerTest.HOLD + r"""
+                      const [id, button, action] = data;
+                      const field = $(id);
+                      click(document.querySelector('[aria-controls="' + field.closest('.add-form').id + '"]'));
+                      holdUrl = '/api/r/demo/dep';
+                      type(field, 'nope-123');
+                      click($(button));
+                      await settle();
+                      if (action === 'type') type(field, 'Fixed');
+                      else click(card(action));
+                      await settle();
+                      release();
+                      await settle();
+                      return field.hasAttribute('aria-invalid');
+                    """, detail_routes(**REFUSE_DEP), [field, button, action])
+                    self.assertFalse(result)
 
 
 class BoardFamilyLinkTest(PageScriptCase):
@@ -2110,10 +2444,28 @@ class BoardDetailLayoutTest(PageScriptCase):
         self.assertIn("#detail .link-meta .link-remove{top:-6px;width:44px;height:44px;min-height:44px;"
                       "outline-offset:-2px}", touch)
 
+    def test_detail_small_buttons_have_touch_target_extensions(self):
+        self.assertIn(
+            '@media(max-width:720px),(pointer:coarse){.add-link,.md-head .edit{position:relative}'
+            '.add-link::after,.md-head .edit::after{content:"";position:absolute;inset:auto auto -6px 50%;'
+            'width:max(100%,44px);height:44px;transform:translateX(-50%)}}',
+            page(),
+        )
+
+    def test_create_sticky_bar_children_have_no_scroll_margin(self):
+        self.assertIn("#create :is(.panel-head,#c-error,.save-bar) *{scroll-margin-block:0}", page())
+
+    def test_invalid_detail_title_keeps_its_danger_border_on_hover_and_focus(self):
+        css = page()
+        rule = css.index('#d-title[aria-invalid="true"]{border-color:var(--danger)}')
+        # Same weight as the hover and focus rules, so it wins only by coming after them.
+        self.assertGreater(rule, css.index("#d-title:focus{"))
+
     def test_detail_scroll_padding_tracks_the_real_sticky_header_height(self):
         html = page()
-        self.assertIn("scroll-padding-top:calc(var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-2))", html)
-        self.assertIn("#detail :is(.panel-head,#d-error) *{scroll-margin-top:calc((var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-2)) * -1)}", html)
+        self.assertIn("scroll-padding-top:calc(var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-1))", html)
+        self.assertRegex(html, r"html:has\(#detail:not\(\[hidden\]\)\)\{[^}]*scroll-padding-bottom:var\(--space-1\)")
+        self.assertIn("#detail :is(.panel-head,#d-error) *{scroll-margin-top:calc((var(--detail-head-height,0px) + var(--detail-error-height,0px) + var(--space-1)) * -1)}", html)
         self.assertIn("#detail #d-error{top:var(--detail-head-height,0px)}", html)
         stub = """
           window.ResizeObserver = class {
@@ -2151,7 +2503,7 @@ class BoardDetailLayoutTest(PageScriptCase):
           title.scrollIntoView = () => scrolls++;
           const counts = [];
           for (const [top, key] of [[34, 'Tab'], [34, 'a'], [120, 'Tab']]) {
-            title.getBoundingClientRect = () => ({top});
+            title.getBoundingClientRect = () => ({top, bottom: 200});
             title.dispatchEvent(new window.KeyboardEvent('keyup', {key, bubbles: true}));
             counts.push(scrolls);
           }
@@ -2162,6 +2514,41 @@ class BoardDetailLayoutTest(PageScriptCase):
           return counts;
         """, detail_routes())
         self.assertEqual(result, [1, 1, 1, 2])
+
+    def test_tab_brings_a_control_away_from_the_window_bottom(self):
+        result = run_page(page(), OPEN + r"""
+          document.querySelector('#detail .panel-head').getBoundingClientRect = () => ({bottom: 80});
+          const title = $('d-title');
+          const scrolls = [];
+          title.scrollIntoView = options => scrolls.push(options);
+          const counts = [];
+          for (const [bottom, key] of [[-5, 'Tab'], [-4, 'Tab'], [0, 'Tab'], [20, 'Tab'], [0, 'a']]) {
+            title.getBoundingClientRect = () => ({top: 120, bottom: window.innerHeight + bottom});
+            title.dispatchEvent(new window.KeyboardEvent('keyup', {key, bubbles: true}));
+            counts.push(scrolls.length);
+          }
+          return {counts, scrolls};
+        """, detail_routes())
+        self.assertEqual(result, {"counts": [0, 0, 1, 2, 2], "scrolls": [{"block": "nearest"}] * 2})
+
+    def test_tab_brings_a_control_out_from_under_the_save_bar(self):
+        result = run_page(page(), OPEN + r"""
+          document.querySelector('#detail .panel-head').getBoundingClientRect = () => ({bottom: 80});
+          const save = document.querySelector('#detail .save-bar');
+          save.getBoundingClientRect = () => ({top: 300, left: 100, right: 400});
+          const title = $('d-title');
+          const scrolls = [];
+          window.scrollBy = (x, y) => scrolls.push(y);
+          for (const [hidden, top, bottom, left, right] of [
+              [false, 200, 296, 90, 200], [false, 200, 310, 90, 200], [false, 200, 310, 500, 600],
+              [false, 200, 310, 0, 96], [false, 90, 500, 90, 200], [true, 200, 310, 90, 200]]) {
+            save.hidden = hidden;
+            title.getBoundingClientRect = () => ({top, bottom, left, right});
+            title.dispatchEvent(new window.KeyboardEvent('keyup', {key: 'Tab', bubbles: true}));
+          }
+          return scrolls;
+        """, detail_routes())
+        self.assertEqual(result, [14, 6])
 
     def test_description_has_no_height_cap(self):
         self.assertNotRegex(page(), r"#d-description[^{]*\{[^}]*max-height")
@@ -2275,7 +2662,7 @@ class BoardFullScreenTest(PageScriptCase):
     def test_full_screen_uses_the_window_scrollbar_and_two_wide_columns(self):
         css = page().split("</style>", 1)[0]
         self.assertRegex(css, r"#detail\{position:static;[^}]*min-height:100vh")
-        self.assertIn("body:has(#detail:not([hidden]))>:not(#detail){display:none}", css)
+        self.assertIn("body:has(#detail:not([hidden]))>:not(#detail,#viewer){display:none}", css)
         self.assertIn("body:has(#detail:not([hidden])){height:auto;display:block", css)
         self.assertIn("html:has(#detail:not([hidden])){height:auto;scroll-padding-top:", css)
         wide = re.search(r"@media\(min-width:901px\)\{(.*?)\n\}", css, re.S).group(1)
@@ -2530,7 +2917,7 @@ def test_lane_arrows():
     arrow = r'<svg aria-hidden="true" width="20"[^>]*><path d="M(?:9 5l7 7-7 7|15 5l-7 7 7 7)"></path></svg>'
     assert len(re.findall(arrow, html)) == 4
     assert len(re.findall(r'<button[^>]* class="rail"[^>]*>' + arrow + '<span class="rail-name">', html)) == 2
-    assert '<span class="lane-name">Closed, 7 days</span>' in html
+    assert '<span class="lane-name" id="closed-name">Closed, 7 days</span>' in html
     assert ".rail:hover:not(:disabled){background:var(--soft)}" in html.split("</style>", 1)[0]
 
 

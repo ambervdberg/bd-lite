@@ -51,13 +51,7 @@ def _save_board_actor(runner) -> list[str]:
     return []
 
 
-def _board(on: bool) -> list[str]:
-    api().post("/api/admin/board-startup", {"startup": on})
-    api().post("/api/admin/board", {"board": on})
-    return []
-
-
-def server_steps(platform: str, runner, board: bool | None) -> list[Step]:
+def server_steps(platform: str, runner) -> list[Step]:
     steps = []
     if platform == "linux":
         steps.append(Step("save the server environment", f"Write {setup_server.server_env_path()}",
@@ -68,7 +62,4 @@ def server_steps(platform: str, runner, board: bool | None) -> list[Step]:
                    lambda: services.install(platform=platform, runner=runner)),
               Step("turn on writes", "Turn on tracker writes on the server", _turn_on_writes),
               Step("save the board actor", "Save git user.name as the board actor", lambda: _save_board_actor(runner))]
-    if board is not None:
-        steps.append(Step("set the board choice", "Save board startup and current board state on the server",
-                          lambda: _board(board)))
     return steps
